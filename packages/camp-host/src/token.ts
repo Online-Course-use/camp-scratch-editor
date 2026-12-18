@@ -10,6 +10,11 @@ import { importSPKI, jwtVerify, errors } from "jose";
 
 export const TOKEN_AUDIENCE = "editor-host";
 const ALG = "ES256";
+/**
+ * 有效期是用學生電腦的時鐘判斷的，學校電腦的時鐘常常不準。主平台簽 10 分鐘，
+ * 再容許 10 分鐘誤差：時鐘快 20 分鐘以內的電腦，打開時都不會被當成過期。
+ */
+const CLOCK_TOLERANCE_SECONDS = 10 * 60;
 
 export type TokenCheck = { ok: true } | { ok: false; reason: "expired" | "invalid" };
 
@@ -25,7 +30,7 @@ export function createTokenVerifier(publicKeyPem: string): TokenVerifier {
     const k = await key;
     if (!k) return { ok: false, reason: "invalid" };
     try {
-      await jwtVerify(token, k, { algorithms: [ALG], audience: TOKEN_AUDIENCE, requiredClaims: ["exp"] });
+      await jwtVerify(token, k, { algorithms: [ALG], audience: TOKEN_AUDIENCE, requiredClaims: ["exp"], clockTolerance: CLOCK_TOLERANCE_SECONDS });
       return { ok: true };
     } catch (e) {
       return { ok: false, reason: e instanceof errors.JWTExpired ? "expired" : "invalid" };
