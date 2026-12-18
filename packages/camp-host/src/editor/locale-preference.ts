@@ -9,17 +9,18 @@ const KEY = "camp-editor-locale";
 
 type LocaleStorage = Pick<Storage, "getItem" | "setItem">;
 
-export function readLocale(storage: LocaleStorage = localStorage): string {
+// storage 不用預設參數：瀏覽器封鎖儲存時，光是讀 window.localStorage 就會丟錯，必須在 try 裡面讀。
+export function readLocale(storage?: LocaleStorage): string {
   try {
-    return storage.getItem(KEY) || DEFAULT_LOCALE;
+    return (storage ?? localStorage).getItem(KEY) || DEFAULT_LOCALE;
   } catch {
     return DEFAULT_LOCALE;
   }
 }
 
-export function saveLocale(locale: string, storage: LocaleStorage = localStorage): void {
+export function saveLocale(locale: string, storage?: LocaleStorage): void {
   try {
-    storage.setItem(KEY, locale);
+    (storage ?? localStorage).setItem(KEY, locale);
   } catch {
     // 存不了就下次回到預設語言。
   }

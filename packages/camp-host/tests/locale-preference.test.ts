@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEFAULT_LOCALE, readLocale, saveLocale } from "../src/editor/locale-preference";
 
 function memoryStorage() {
@@ -34,4 +34,15 @@ describe("locale preference", () => {
     expect(() => saveLocale("en", blockedStorage)).not.toThrow();
     expect(readLocale(blockedStorage)).toBe(DEFAULT_LOCALE);
   });
+
+  it("does not throw when merely touching window.localStorage throws (storage blocked for the iframe)", () => {
+    vi.stubGlobal("localStorage", undefined);
+    Object.defineProperty(globalThis, "localStorage", { configurable: true, get: () => { throw new Error("SecurityError"); } });
+    expect(readLocale()).toBe(DEFAULT_LOCALE);
+    expect(() => saveLocale("en")).not.toThrow();
+  });
+});
+
+afterEach(() => {
+  vi.unstubAllGlobals();
 });

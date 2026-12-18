@@ -19,9 +19,15 @@ describe("createTokenVerifier", () => {
     expect(await verify(await sign())).toEqual({ ok: true });
   });
 
-  it("過期權杖回 expired", async () => {
-    const past = Math.floor(Date.now() / 1000) - 60;
+  it("過期超過容許的時鐘誤差回 expired", async () => {
+    const past = Math.floor(Date.now() / 1000) - 11 * 60;
     expect(await verify(await sign(pair.privateKey, { exp: past }))).toEqual({ ok: false, reason: "expired" });
+  });
+
+  it("學生電腦時鐘快幾分鐘時仍接受剛簽發的權杖", async () => {
+    // 主平台以伺服器時間簽 10 分鐘；學生電腦快 15 分鐘時，看起來已經過期 5 分鐘。
+    const past = Math.floor(Date.now() / 1000) - 5 * 60;
+    expect(await verify(await sign(pair.privateKey, { exp: past }))).toEqual({ ok: true });
   });
 
   it("他人金鑰簽的權杖無效", async () => {
