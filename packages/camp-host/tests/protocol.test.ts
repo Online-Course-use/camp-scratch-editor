@@ -58,6 +58,13 @@ describe("parseHostMessage", () => {
       kind: "error",
       code: "INVALID_MESSAGE",
     });
+    expect(parseHostMessage({ protocolVersion: PROTOCOL_VERSION, type: "SET_LOCALE", payload: { locale: "en" } })).toMatchObject({
+      kind: "ok",
+    });
+    expect(parseHostMessage({ protocolVersion: PROTOCOL_VERSION, type: "SET_LOCALE", payload: { locale: "" } })).toMatchObject({
+      kind: "error",
+      code: "INVALID_MESSAGE",
+    });
     expect(parseHostMessage({ protocolVersion: PROTOCOL_VERSION, type: "DELETE_ALL", payload: {} })).toMatchObject({
       code: "INVALID_MESSAGE",
     });

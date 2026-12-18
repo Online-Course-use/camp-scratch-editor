@@ -6,7 +6,7 @@
  * 任何變更都要同步修改規格並提升版本。
  */
 
-export const PROTOCOL_VERSION = "1.2"; // M0: 1.2 新增 SNAPSHOT_RESULT.thumbnail（選填）
+export const PROTOCOL_VERSION = "1.3"; // 1.2 新增 SNAPSHOT_RESULT.thumbnail（選填）；1.3 新增 SET_LOCALE
 
 export type ProjectType = "classwork" | "assignment";
 export type SnapshotReason = "autosave" | "manual" | "submit";
@@ -41,7 +41,9 @@ export type RequestSnapshot = Envelope<
 >;
 export type SetReadonly = Envelope<"SET_READONLY", { readonly: boolean }>;
 export type SetView = Envelope<"SET_VIEW", { view: EditorView }>;
-export type HostMessage = LoadProject | RequestSnapshot | SetReadonly | SetView;
+/** 切換編輯器介面語言（上游的語言碼，例如 zh-tw、en）。1.3 新增。 */
+export type SetLocale = Envelope<"SET_LOCALE", { locale: string }>;
+export type HostMessage = LoadProject | RequestSnapshot | SetReadonly | SetView | SetLocale;
 
 // ── 編輯器 → 主平台 ─────────────────────────────────────────────────────
 export type Ready = Envelope<"READY", { protocolVersion: string; editorVersion: string }>;
@@ -122,6 +124,10 @@ export function parseHostMessage(data: unknown): ParseResult {
     case "SET_VIEW": {
       if (!VIEWS.includes(payload.view as string)) return invalid("view 不合法");
       return { kind: "ok", message: data as SetView };
+    }
+    case "SET_LOCALE": {
+      if (!isNonEmptyString(payload.locale)) return invalid("缺少 locale");
+      return { kind: "ok", message: data as SetLocale };
     }
     default:
       return invalid("未知的訊息類型");

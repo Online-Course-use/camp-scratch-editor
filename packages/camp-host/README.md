@@ -13,7 +13,7 @@
 | `packages/scratch-vm/src/extensions/scratch3_*` | 營隊擴展（Arduino、臉部網格…） |
 | `packages/camp-host/` | **本套件**：iframe 外殼。`bridge.ts` 來源檢查與請求對應、`token.ts` ES256 公鑰驗章、`editor/` 掛上 scratch-gui |
 
-外殼不持有任何東西：無資料庫、無帳號、無機密。專案內容只經 `postMessage` 進出（協定 v1.2，權威定義見營隊網站 SPEC 8.3）。
+外殼不持有任何東西：無資料庫、無帳號、無機密。專案內容只經 `postMessage` 進出（協定 v1.3，權威定義見營隊網站 SPEC 8.3）。
 
 ## 建置（Windows 實測過，Node 24）
 

@@ -39,7 +39,7 @@ export interface DefaultProjectAsset {
 
 export interface EditorStateInstance {
   store: {
-    getState(): { scratchGui?: { projectState?: { loadingState?: string } }; locales?: { locale?: string } };
+    getState(): { scratchGui?: { projectState?: { loadingState?: string } }; locales?: { locale?: string; messagesByLocale?: Record<string, unknown> } };
     subscribe(listener: () => void): () => void;
     dispatch(action: { type: string; [key: string]: unknown }): void;
   };

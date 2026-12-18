@@ -18,6 +18,8 @@ export interface EditorAdapter {
   setReadonly(readonly: boolean): void;
   /** 切換只有舞台的播放畫面與完整編輯器。不動專案內容。 */
   setView(view: EditorView): void;
+  /** 切換介面語言。上游沒有的語言碼不切換。 */
+  setLocale(locale: string): void;
 }
 
 export type EditorStatus = "waiting" | "loading" | "editing" | "invalid-token" | "load-failed" | "mismatch" | "crashed";
@@ -179,6 +181,9 @@ export function createBridge(deps: BridgeDeps): Bridge {
           return;
         case "SET_VIEW":
           adapter.setView(msg.payload.view);
+          return;
+        case "SET_LOCALE":
+          adapter.setLocale(msg.payload.locale);
           return;
       }
     },

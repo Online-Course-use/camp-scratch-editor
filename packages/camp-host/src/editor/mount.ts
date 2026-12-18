@@ -71,7 +71,9 @@ export async function mountEditor({ container, onChanged, onCrash }: MountOption
 
   const ready = new Promise<void>((resolve) => {
     root.render({
-      // 預設繁體中文；學生可在「設定 > 語言」切換，選擇會記住（locale-preference.ts）。
+      // 上游的選單列（紫色那條）整條不顯示：教室的操作都在主平台的頂欄。
+      menuBarHidden: true,
+      // 預設繁體中文；之前選過的語言會沿用（locale-preference.ts）。選單列隱藏時由主平台送 SET_LOCALE 切換。
       canChangeLanguage: true,
       canChangeTheme: false,
       canChangeColorMode: false,
@@ -89,7 +91,7 @@ export async function mountEditor({ container, onChanged, onCrash }: MountOption
       hideTutorialProjects: true,
       // "0" 是上游內建的預設專案（由 offline-storage 快取），開啟即顯示空白專案。
       projectId: "0",
-      // A1 §6：允許學生用內建選單存到電腦／從電腦載入。
+      // 存到電腦／從電腦開啟由主平台的「⋯」選單處理（下載快照、以 LOAD_PROJECT 載入）。
       canManageFiles: true,
       onVmInit: (instance: ScratchVM) => {
         vm = instance;
@@ -155,6 +157,17 @@ export async function mountEditor({ container, onChanged, onCrash }: MountOption
       // 上游的 GUI 以 redux 的 mode.isPlayerOnly 決定畫面：true 時只剩舞台與綠旗，
       // 與 Scratch 官網的作品頁相同。直接派發上游的 action，不改上游程式碼。
       state.store.dispatch({ type: "scratch-gui/mode/SET_PLAYER", isPlayerOnly: view === "player" });
+    },
+    setLocale: (locale: string) => {
+      const locales = state.store.getState().locales;
+      if (locales?.locale === locale) return;
+      if (!locales?.messagesByLocale || !Object.hasOwn(locales.messagesByLocale, locale)) {
+        console.warn("[editor-host] setLocale：上游沒有這個語言，不切換", { locale });
+        return;
+      }
+      // 與上游「設定 > 語言」相同的 action；選擇會由上面的 subscribe 存進 localStorage。
+      state.store.dispatch({ type: "scratch-gui/locales/SELECT_LOCALE", locale });
+      document.documentElement.lang = locale;
     },
   };
   return { adapter };

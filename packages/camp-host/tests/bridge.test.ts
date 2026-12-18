@@ -9,10 +9,11 @@ function setup(opts: { token?: TokenCheck; loadError?: Error; snapshotError?: Er
   const sent: { msg: EditorMessage; opts: unknown }[] = [];
   const parent = { postMessage: vi.fn((msg: EditorMessage, o: unknown) => sent.push({ msg, opts: o })) };
   let releaseLoad: (() => void) | null = null;
-  const adapter: EditorAdapter & { loads: (ArrayBuffer | null)[]; readonly: boolean[]; views: EditorView[]; clears: number } = {
+  const adapter: EditorAdapter & { loads: (ArrayBuffer | null)[]; readonly: boolean[]; views: EditorView[]; locales: string[]; clears: number } = {
     loads: [],
     readonly: [],
     views: [],
+    locales: [],
     clears: 0,
     async load(p) {
       this.loads.push(p);
@@ -30,6 +31,9 @@ function setup(opts: { token?: TokenCheck; loadError?: Error; snapshotError?: Er
     },
     setView(v) {
       this.views.push(v);
+    },
+    setLocale(l) {
+      this.locales.push(l);
     },
   };
   const verifyToken = vi.fn(async () => opts.token ?? ({ ok: true } as TokenCheck));
@@ -202,6 +206,15 @@ describe("bridge", () => {
     t.send("SET_VIEW", { view: "player" });
     t.send("SET_VIEW", { view: "editor" });
     expect(t.adapter.views).toEqual(["player", "editor"]);
+    expect(t.types()).toEqual(["READY"]);
+  });
+
+  it("SET_LOCALE 切換語言，不需回應；READY 之前的不處理", () => {
+    const t = setup();
+    t.send("SET_LOCALE", { locale: "ja" });
+    t.bridge.announceReady();
+    t.send("SET_LOCALE", { locale: "en" });
+    expect(t.adapter.locales).toEqual(["en"]);
     expect(t.types()).toEqual(["READY"]);
   });
 
