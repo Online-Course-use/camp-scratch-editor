@@ -286,6 +286,7 @@ const StageHeaderComponent = function (props) {
                 <Box className={styles.stageMenuWrapper}>
                     <Controls
                         isFullScreen={isFullScreen}
+                        isSmallStage={stageSizeMode === STAGE_SIZE_MODES.small}
                         vm={vm}
                     />
                     <div className={styles.stageSizeRow}>

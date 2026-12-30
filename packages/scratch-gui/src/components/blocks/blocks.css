@@ -99,3 +99,17 @@
     min-width: auto;
     min-height: auto;
 }
+
+/* Heading of a collapsible block group, see lib/block-groups.js */
+.blocks :global(.blockGroupButton .blocklyFlyoutButtonBackground) {
+    fill: $ui-tertiary;
+    stroke: none;
+}
+
+.blocks :global(.blockGroupButton:hover .blocklyFlyoutButtonBackground) {
+    fill: $extensions-light;
+}
+
+.blocks :global(.blockGroupButton .blocklyText) {
+    font-weight: bold;
+}

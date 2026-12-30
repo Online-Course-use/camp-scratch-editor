@@ -1251,22 +1251,27 @@ class Runtime extends EventEmitter {
      * Convert a button for scratch-blocks. A button has no opcode but specifies a callback name in the `func` field.
      * @param {ExtensionBlockMetadata} buttonInfo - the button to convert
      * @property {string} func - the callback name
+     * @property {string} [groupId] - for TOGGLE_BLOCK_GROUP: identifies the group within its category
+     * @property {boolean} [collapsed] - for TOGGLE_BLOCK_GROUP: whether the group starts out collapsed
      * @param {CategoryInfo} categoryInfo - the category for this button
      * @returns {ConvertedBlockInfo} - the converted & original button information
      * @private
      */
     _convertButtonForScratchBlocks (buttonInfo) {
-        // for now we only support these pre-defined callbacks handled in scratch-blocks
-        const supportedCallbackKeys = ['MAKE_A_LIST', 'MAKE_A_PROCEDURE', 'MAKE_A_VARIABLE'];
+        // for now we only support these pre-defined callbacks handled in scratch-blocks, plus TOGGLE_BLOCK_GROUP
+        // which scratch-gui handles: it starts a collapsible group reaching to the next such button.
+        const supportedCallbackKeys = ['MAKE_A_LIST', 'MAKE_A_PROCEDURE', 'MAKE_A_VARIABLE', 'TOGGLE_BLOCK_GROUP'];
         if (supportedCallbackKeys.indexOf(buttonInfo.func) < 0) {
             log.error(`Custom button callbacks not supported yet: ${buttonInfo.func}`);
         }
 
         const extensionMessageContext = this.makeMessageContextForTarget();
         const buttonText = maybeFormatMessage(buttonInfo.text, extensionMessageContext);
+        const groupXML = buttonInfo.groupId ?
+            ` blockGroup="${buttonInfo.groupId}" collapsed="${Boolean(buttonInfo.collapsed)}"` : '';
         return {
             info: buttonInfo,
-            xml: `<button text="${buttonText}" callbackKey="${buttonInfo.func}"></button>`
+            xml: `<button text="${buttonText}" callbackKey="${buttonInfo.func}"${groupXML}></button>`
         };
     }
 

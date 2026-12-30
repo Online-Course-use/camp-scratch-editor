@@ -1,0 +1,119 @@
+@import "../../css/colors.css";
+@import "../../css/units.css";
+@import "../../css/z-index.css";
+
+.container {
+    position: relative;
+    display: flex;
+    align-items: center;
+    margin-inline-start: 0.25rem;
+}
+
+.trigger {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: calc(2rem + 2px);
+    padding: 0 0.375rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: $form-radius;
+    background: $ui-white;
+    color: $text-primary;
+    font-family: inherit;
+    font-size: 0.75rem;
+    font-weight: bold;
+    white-space: nowrap;
+    user-select: none;
+    cursor: pointer;
+}
+
+.trigger:hover,
+.trigger[aria-expanded="true"] {
+    background-color: $looks-light-transparent;
+}
+
+.icon {
+    width: 1.25rem;
+    height: 1.25rem;
+}
+
+.indicator {
+    flex-shrink: 0;
+    width: 0.625rem;
+    height: 0.625rem;
+    border-radius: 50%;
+    background-color: hsla(225, 15%, 40%, 0.35);
+}
+
+.indicator.busy {
+    background-color: $control-primary;
+}
+
+.indicator.connected {
+    background-color: $extensions-primary;
+}
+
+.trigger.compact {
+    position: relative;
+    width: calc(2rem + 2px);
+    justify-content: center;
+}
+
+.compact .indicator {
+    position: absolute;
+    bottom: 0.125rem;
+    inset-inline-end: 0.125rem;
+}
+
+.menu {
+    position: absolute;
+    top: calc(100% + 0.25rem);
+    inset-inline-start: 0;
+    z-index: $z-index-menu-bar;
+    width: 13rem;
+    padding: 0.25rem;
+    border: 1px solid $ui-black-transparent;
+    border-radius: $space;
+    background-color: $ui-white;
+    box-shadow: 0 0.25rem 0.5rem $ui-black-transparent;
+}
+
+/* The small stage sits at the edge of the window: shift the menu so that it stays within the stage's width. */
+.compact + .menu {
+    inset-inline-start: -2.5rem;
+}
+
+.status {
+    padding: 0.375rem 0.5rem 0.5rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid $ui-black-transparent;
+    color: $text-primary;
+    font-size: 0.75rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.menu-item {
+    display: block;
+    width: 100%;
+    padding: 0.5rem;
+    border: none;
+    border-radius: $form-radius;
+    background: none;
+    color: $text-primary;
+    font-family: inherit;
+    font-size: 0.8125rem;
+    font-weight: bold;
+    text-align: start;
+    cursor: pointer;
+}
+
+.menu-item:hover:enabled,
+.menu-item:focus-visible {
+    background-color: $looks-light-transparent;
+}
+
+.menu-item:disabled {
+    opacity: 0.4;
+    cursor: default;
+}

@@ -18,3 +18,8 @@
     color: $control-primary;
     white-space: nowrap;
 }
+
+/* The small stage has no room for both this label and the Arduino controls that follow it. */
+.turbo-container:has(~ [data-small-stage="true"]) .turbo-label {
+    display: none;
+}

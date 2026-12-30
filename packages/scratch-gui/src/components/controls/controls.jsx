@@ -25,6 +25,7 @@ const messages = defineMessages({
 const Controls = function (props) {
     const {
         active,
+        children,
         className,
         onGreenFlagClick,
         onStopAllClick,
@@ -53,6 +54,7 @@ const Controls = function (props) {
             {turbo ? (
                 <TurboMode />
             ) : null}
+            {children}
         </div>
     );
 };
@@ -60,6 +62,7 @@ const Controls = function (props) {
 Controls.propTypes = {
     isFullScreen: PropTypes.bool,
     active: PropTypes.bool,
+    children: PropTypes.node,
     className: PropTypes.string,
     onGreenFlagClick: PropTypes.func.isRequired,
     onStopAllClick: PropTypes.func.isRequired,

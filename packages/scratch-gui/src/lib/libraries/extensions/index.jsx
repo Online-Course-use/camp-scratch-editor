@@ -78,7 +78,7 @@ export default [
         insetIconURL: camparduinoInsetIconURL,
         description: (
             <FormattedMessage
-                defaultMessage="用 USB 連接 Arduino Uno，控制 LED、蜂鳴器、伺服馬達，讀取按鈕與感測器。第一次使用請先點「燒錄 Firmata 韌體」。"
+                defaultMessage="用 USB 連接 Arduino Uno，控制 LED、蜂鳴器、伺服馬達，讀取按鈕與感測器。第一次使用請先點綠旗右邊的 Arduino 按鈕，選「燒錄韌體」。"
                 description="Description of the Arduino Uno extension"
                 id="gui.extension.camparduino.description"
             />

@@ -96,7 +96,7 @@ test('舊的 StandardFirmata：營隊韌體的積木提示重新燒錄（只提�
     ui.show = orig;
     t.equal(sent.length, 0);
     t.equal(shown.length, 1);
-    t.match(shown[0], /燒錄 Firmata 韌體/);
+    t.match(shown[0], /綠旗右邊的 Arduino 按鈕，選「燒錄韌體」/);
 });
 
 test('沒連線時什麼都不做、不丟錯', async t => {
@@ -335,7 +335,7 @@ test('限制範圍與轉換', t => {
 test('積木清單：原本 26 個＋新增 30 個；選單與方法齊全', t => {
     const {ext} = makeExt();
     const info = ext.getInfo();
-    const blocks = info.blocks.filter(b => b !== '---');
+    const blocks = info.blocks.filter(b => b.opcode);
     t.equal(blocks.length, 56);
     const added = ['buttonSetup', 'buttonPressed', 'toneFor', 'toneOn', 'toneOff', 'sonarDistance', 'dhtRead', 'pulseWidth',
         'matrixSetup', 'matrixPattern', 'matrixRow', 'matrixColumn', 'matrixDot', 'lcdSetup', 'lcdPrint',
@@ -373,12 +373,37 @@ test('腳位選單：數位 D2、PWM 腳位 D3(PWM)、類比 A0；值不變（�
     t.end();
 });
 
-test('與其他積木重複的 7 個積木與「腳位模式設為」不顯示在積木區，但舊作品仍可執行', t => {
+test('與其他積木重複的 7 個積木、「腳位模式設為」與連線操作積木不顯示在積木區，但舊作品仍可執行', t => {
     const {ext} = makeExt();
-    const blocks = ext.getInfo().blocks.filter(b => b !== '---');
-    const hidden = blocks.filter(b => b.hideFromPalette).map(b => b.opcode).sort();
-    t.same(hidden, ['buzzerBeep', 'ledBlink', 'ledOff', 'ledOn', 'pinMode', 'readAuto', 'rgbSet', 'servoSweep']);
+    const hidden = ext.getInfo().blocks.filter(b => b.hideFromPalette).map(b => b.opcode).sort();
+    t.same(hidden, ['buzzerBeep', 'connect', 'disconnect', 'flashFirmware', 'ledBlink', 'ledOff', 'ledOn', 'pinMode', 'readAuto', 'rgbSet', 'servoSweep']);
     for (const op of hidden) t.equal(typeof ext[op], 'function', `${op} 仍可執行`);
+    t.end();
+});
+
+test('積木分組：顯示的積木都在某一組裡、組別 id 不重複，預設只展開「基本腳位」', t => {
+    const {ext} = makeExt();
+    const visible = ext.getInfo().blocks.filter(b => !b.hideFromPalette);
+    const groups = visible.filter(b => b.func === 'TOGGLE_BLOCK_GROUP');
+    t.equal(visible[0], groups[0], '第一個顯示的項目是分組標題');
+    t.equal(groups.length, 10);
+    t.equal(new Set(groups.map(g => g.groupId)).size, groups.length);
+    t.same(groups.filter(g => !g.collapsed).map(g => g.groupId), ['basic']);
+    visible.forEach((b, i) => {
+        if (b.func === 'TOGGLE_BLOCK_GROUP') t.ok(visible[i + 1] && visible[i + 1].opcode, `「${b.text}」不是空的`);
+    });
+    t.end();
+});
+
+test('執行環境把分組標題轉成帶有組別的按鈕', t => {
+    const Runtime = require('../../src/engine/runtime');
+    const rt = new Runtime();
+    const {ext} = makeExt();
+    rt._registerExtensionPrimitives(ext.getInfo());
+    const {xml} = rt.getBlocksXML().find(c => c.id === 'camparduino');
+    t.match(xml, '<button text="基本腳位" callbackKey="TOGGLE_BLOCK_GROUP" blockGroup="basic" collapsed="false">');
+    t.match(xml, '<button text="馬達" callbackKey="TOGGLE_BLOCK_GROUP" blockGroup="motor" collapsed="true">');
+    t.notMatch(xml, 'camparduino_connect"');
     t.end();
 });
 
