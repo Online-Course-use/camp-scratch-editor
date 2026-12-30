@@ -126,8 +126,15 @@ const makeMl5 = state => ({
     },
     soundClassifier: async url => {
         state.soundUrl = url;
+        if (state.holdDownload) await new Promise(r => (state.finishDownload = r));
         const recognizer = {listening: false, isListening () { return this.listening; }, stopListening () { this.listening = false; state.stopped = (state.stopped || 0) + 1; }};
-        return {model: {model: recognizer}, classify: cb => { recognizer.listening = true; state.soundCb = cb; }};
+        return {model: {model: recognizer}, classify: cb => {
+            state.soundStarts = (state.soundStarts || 0) + 1;
+            state.soundCb = cb;
+            const start = () => { recognizer.listening = true; };
+            if (!state.holdMic) return start();
+            return new Promise(r => (state.allowMic = () => { start(); r(); }));
+        }};
     }
 });
 
@@ -394,4 +401,59 @@ test('換模型時釋放舊模型', async t => {
     META[IMG].timeStamp = 999;
     await ext.setImageClassificationModelURL({URL: IMG});
     t.equal(disposed, 1);
+});
+
+test('麥克風：等待使用者允許時移除，允許後也要關掉', async t => {
+    const state = {holdMic: true};
+    const {ext} = await makeTm({metadata: META, state});
+    await ext.setSoundClassificationModelURL({URL: SND});
+    t.equal(state.soundStarts, 1);
+    ext.onRemoved();
+    t.notOk(state.stopped, '還沒開始聆聽，沒有東西可以停');
+    state.allowMic();
+    await new Promise(r => setImmediate(r));
+    t.equal(state.stopped, 1);
+
+    // 加回來不會自己打開麥克風；重新設定同一個模型才會
+    ext.onRestored();
+    t.equal(state.soundStarts, 1);
+    state.holdMic = false;
+    await ext.setSoundClassificationModelURL({URL: SND});
+    t.equal(state.soundStarts, 2);
+    t.equal(ext._soundListening, true);
+});
+
+test('麥克風：等待允許時關掉又打開辨識，只啟動一次', async t => {
+    const state = {holdMic: true};
+    const {ext} = await makeTm({metadata: META, state});
+    await ext.setSoundClassificationModelURL({URL: SND});
+    ext._stopSound();
+    ext._startSound();
+    state.allowMic();
+    await new Promise(r => setImmediate(r));
+    t.equal(state.soundStarts, 1);
+    t.notOk(state.stopped);
+    state.soundCb(null, [{label: '拍手', confidence: 0.9}]);
+    t.equal(ext.soundProbs.length, 1);
+});
+
+test('聲音模型下載到一半時移除又加回來：不會打開麥克風，也不會跳訊息', async t => {
+    const state = {holdDownload: true};
+    const {ext, ui} = await makeTm({metadata: META, state});
+    let hidden = 0;
+    ui.hide = () => hidden++;
+    const loading = ext.setSoundClassificationModelURL({URL: SND});
+    while (!state.finishDownload) await new Promise(r => setImmediate(r));
+    ext.onRemoved();
+    t.equal(hidden, 1, '收掉「正在載入聲音模型」');
+    ext.onRestored();
+    await ext.ready;
+    const shown = ui.shown.length;
+    state.finishDownload();
+    await loading;
+    t.notOk(state.soundStarts);
+    t.equal(ext.sound, null);
+    t.equal(ui.shown.length, shown);
+    ext.onRemoved();
+    t.equal(hidden, 1, '沒有在載入時，不去關別人的訊息');
 });

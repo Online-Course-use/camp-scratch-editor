@@ -83,7 +83,11 @@ class Video {
      */
     enableVideo () {
         if (!this.provider) return null;
-        return this.provider.enableVideo().then(() => this._setupPreview());
+        this._isWanted = true;
+        return this.provider.enableVideo().then(provider => {
+            // There is nothing to preview if the user denied the camera, or if it was turned off again meanwhile.
+            if (provider && this._isWanted) this._setupPreview();
+        });
     }
 
     /**
@@ -91,6 +95,7 @@ class Video {
      * @returns {void}
      */
     disableVideo () {
+        this._isWanted = false;
         this._disablePreview();
         if (!this.provider) return null;
         this.provider.disableVideo();

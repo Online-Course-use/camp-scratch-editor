@@ -108,12 +108,41 @@ class Scratch3FaceSensingBlocks {
 
                 return FaceDetection.createDetector(model, fallbackConfig);
             })
-            .then(detector => {
-                this._faceDetector = detector;
-                if (this.runtime.ioDevices) {
-                    this._loop();
-                }
-            });
+            .then(detector => this._start(detector));
+    }
+
+    /**
+     * Start detecting faces, unless the extension was removed while the detector was loading.
+     * @param {object} detector - the face detector
+     * @private
+     */
+    _start (detector) {
+        this._faceDetector = detector;
+        if (this.runtime.ioDevices && !this._isRemoved) this._loop();
+    }
+
+    /**
+     * Whether the camera has to stay on for this extension.
+     * @type {boolean}
+     */
+    get usesCamera () {
+        return true;
+    }
+
+    onRemoved () {
+        this._isRemoved = true;
+        clearTimeout(this._loopTimeout);
+        this._currentFace = null;
+        this._isDetectedArray.fill(false);
+        this._smoothedIsDetected = false;
+        this._cachedSize = 100;
+        this._cachedTilt = 90;
+        this.runtime.emit('EXTENSION_DATA_LOADING', false);
+    }
+
+    onRestored () {
+        this._isRemoved = false;
+        if (this._faceDetector) this._loop();
     }
 
     /**
@@ -260,7 +289,10 @@ class Scratch3FaceSensingBlocks {
      * @private
      */
     _loop () {
-        setTimeout(this._loop.bind(this), Math.max(this.runtime.currentStepTime, Scratch3FaceSensingBlocks.INTERVAL));
+        this._loopTimeout = setTimeout(
+            this._loop.bind(this),
+            Math.max(this.runtime.currentStepTime, Scratch3FaceSensingBlocks.INTERVAL)
+        );
 
         // Close the alert if the face detector is created and the video loading has either succeeded or failed.
         // The alert will remain open until the permissions are set
@@ -276,6 +308,7 @@ class Scratch3FaceSensingBlocks {
         });
         if (frame) {
             this._faceDetector.estimateFaces(frame).then(faces => {
+                if (this._isRemoved) return;
                 if (faces && faces.length > 0) {
                     if (!this._firstTime) {
                         this._firstTime = true;

@@ -84,11 +84,34 @@ class CampVisionExtension {
         this._cameraIndex = 0;
         this._preparing = null;
         this._videoOn = false;
+        this._removed = false;
+        this._removals = 0; // 移除過幾次；等待中的工作用它判斷自己是不是移除之前開始的
         this._looping = false;
         this._detectErrorShown = false;
         this._stageCanvas = null;
 
         // 與原版相同：加入擴展就開啟攝影機（像照鏡子）並開始準備
+        this.ready = this._turnVideoOn(true);
+    }
+
+    /** 現在需不需要攝影機。移除擴展時，沒有其他擴展需要才會關掉攝影機。 */
+    get usesCamera () {
+        return this._videoOn;
+    }
+
+    /** 從積木區移除：停止辨識。還在載入的模型會留著，加回來時不用重新載入。 */
+    onRemoved () {
+        this._removed = true;
+        this._removals++;
+        this._videoOn = false;
+        this._setDetections([]);
+        this._overlay.clear();
+        if (this.status === 'loading') this._ui.hide(); // 訊息面板是共用的，只關自己的「正在準備」
+    }
+
+    /** 移除後又加回來：和第一次加入一樣開啟攝影機。 */
+    onRestored () {
+        this._removed = false;
         this.ready = this._turnVideoOn(true);
     }
 
@@ -148,7 +171,7 @@ class CampVisionExtension {
      * @returns {Promise<void>} 不會丟出錯誤；失敗時 status 為 'error'，下次開啟影像會重試
      */
     _prepare () {
-        if (this.model) return Promise.resolve();
+        if (this.model || this._removed) return Promise.resolve();
         if (this._preparing) return this._preparing;
         this.status = 'loading';
         this._ui.show(`正在準備${this._label}，第一次需要一點時間…`);
@@ -159,10 +182,11 @@ class CampVisionExtension {
                 if (!model) throw new Error('模型沒有載入');
                 this.model = model;
                 this.status = 'ready';
-                this._ui.show(`${this._label}準備好了`, {kind: 'ok', autoHideMs: 2500});
+                if (!this._removed) this._ui.show(`${this._label}準備好了`, {kind: 'ok', autoHideMs: 2500});
             } catch (e) {
                 this.status = 'error';
                 console.error(`[${this._label}] 準備失敗`, e);
+                if (this._removed) return;
                 this._ui.show(
                     `${this._label}無法啟動（${(e && e.message) || '未知的原因'}）。\n請檢查網路後重新整理頁面；如果還是不行，請告訴老師`,
                     {kind: 'error'}
@@ -176,9 +200,9 @@ class CampVisionExtension {
 
     // ------------------------------------------------------------ 辨識
 
-    /** 目前有沒有東西可以辨識：舞台永遠有；攝影機要影像開著。 */
+    /** 目前有沒有東西可以辨識：舞台永遠有；攝影機要影像開著。移除後一律沒有。 */
     _sourceAvailable () {
-        return this.input === 'stage' || this._videoOn;
+        return !this._removed && (this.input === 'stage' || this._videoOn);
     }
 
     /** @returns {{el: object, space: string}|null} 這一次要辨識的畫面 */
@@ -438,18 +462,22 @@ class CampVisionExtension {
     }
 
     async _applyCamera (index, {quiet}) {
+        const removals = this._removals;
+        const isWanted = () => this._videoOn && removals === this._removals;
         const cameras = await this._refreshCameras();
+        if (!isWanted()) return;
         if (!(index >= 1 && index <= cameras.length)) {
             this._ui.show(`找不到第 ${index} 支攝影機（這台電腦有 ${cameras.length} 支）`, {kind: 'error'});
             return;
         }
         try {
-            await this._vision.useCamera(this._video, cameras[index - 1].deviceId, this._scope);
+            await this._vision.useCamera(this._video, cameras[index - 1].deviceId, this._scope, isWanted);
             this._cameraIndex = index;
             if (!quiet) {
                 this._ui.show(`已切換到攝影機 ${index}${cameras[index - 1].label ? `：${cameras[index - 1].label}` : ''}`, {kind: 'ok', autoHideMs: 2500});
             }
         } catch (e) {
+            if (!isWanted()) return;
             this._ui.show(`沒辦法切換到攝影機 ${index}（${(e && e.message) || '未知的原因'}）`, {kind: 'error'});
         }
     }

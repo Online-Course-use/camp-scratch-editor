@@ -111,6 +111,9 @@ class VirtualMachine extends EventEmitter {
         this.runtime.on(Runtime.EXTENSION_ADDED, categoryInfo => {
             this.emit(Runtime.EXTENSION_ADDED, categoryInfo);
         });
+        this.runtime.on(Runtime.EXTENSION_REMOVED, extensionId => {
+            this.emit(Runtime.EXTENSION_REMOVED, extensionId);
+        });
         this.runtime.on(Runtime.EXTENSION_FIELD_ADDED, (fieldName, fieldImplementation) => {
             this.emit(Runtime.EXTENSION_FIELD_ADDED, fieldName, fieldImplementation);
         });
@@ -1198,6 +1201,7 @@ class VirtualMachine extends EventEmitter {
     blockListener (e) {
         if (this.editingTarget) {
             this.editingTarget.blocks.blocklyListen(e);
+            if (e.type === 'create') this.extensionManager.restoreUsedExtensions(this.editingTarget);
         }
     }
 

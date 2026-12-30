@@ -118,6 +118,11 @@ class Scratch3ML2ScratchBlocks extends CampVisionExtension {
         return [{label, confidence}];
     }
 
+    onRemoved () {
+        super.onRemoved();
+        this._hatFlags = {}; // 加回來時，之前的辨識結果不能再觸發事件
+    }
+
     _setDetections (items) {
         super._setDetections(items);
         // 每次有新結果就重設：只有這次辨識到的標籤成立，之前的結果不會在之後才觸發事件
@@ -267,8 +272,9 @@ class Scratch3ML2ScratchBlocks extends CampVisionExtension {
     whenReceived (args) {
         const key = Cast.toString(args.LABEL) === 'any' ? 'any' : normalizeLabel(args.LABEL);
         if (!key || !this._hatFlags[key]) return false;
+        const flags = this._hatFlags;
         setTimeout(() => {
-            this._hatFlags[key] = false;
+            flags[key] = false;
         }, HAT_TIMEOUT);
         return true;
     }

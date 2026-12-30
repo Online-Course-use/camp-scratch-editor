@@ -693,6 +693,14 @@ class Runtime extends EventEmitter {
     }
 
     /**
+     * Event name for reporting that an extension was removed.
+     * @returns {string} the event name
+     */
+    static get EXTENSION_REMOVED () {
+        return 'EXTENSION_REMOVED';
+    }
+
+    /**
      * Event name for reporting that blocksInfo was updated.
      * @constant {string}
      */
@@ -893,6 +901,34 @@ class Runtime extends EventEmitter {
 
             this.emit(Runtime.BLOCKSINFO_UPDATE, categoryInfo);
         }
+    }
+
+    /**
+     * Take an extension's category out of the palette and its monitors off the stage. The primitives stay, so that a
+     * script still running from the palette can finish.
+     * @param {string} extensionId - the ID of the extension
+     * @private
+     */
+    _removeExtensionPrimitives (extensionId) {
+        const opcodes = new Set(this._blockInfo
+            .filter(info => info.id === extensionId)
+            .flatMap(info => info.blocks)
+            .filter(block => block.json)
+            .map(block => block.json.type));
+        this._blockInfo = this._blockInfo.filter(info => info.id !== extensionId);
+
+        // The palette reuses its blocks and does not announce them again, so keep the monitor blocks.
+        for (const block of Object.values(this.monitorBlocks._blocks)) {
+            if (opcodes.has(block.opcode)) block.isMonitored = false;
+        }
+        this.monitorBlocks.resetCache();
+        const monitorState = this._monitorState.filterNot(monitor => opcodes.has(monitor.opcode));
+        if (monitorState.size !== this._monitorState.size) {
+            this._monitorState = monitorState;
+            this.emitProjectChanged();
+        }
+
+        this.emit(Runtime.EXTENSION_REMOVED, extensionId);
     }
 
     /**

@@ -72,6 +72,13 @@ class Scratch3PenBlocks {
     }
 
     /**
+     * Lift every pen, since the "pen up" block is no longer there to do it. What was drawn stays.
+     */
+    onRemoved () {
+        this.runtime.targets.forEach(target => this.penUp({}, {target}));
+    }
+
+    /**
      * The default pen state, to be used when a target has no existing pen state.
      * @type {PenState}
      */
