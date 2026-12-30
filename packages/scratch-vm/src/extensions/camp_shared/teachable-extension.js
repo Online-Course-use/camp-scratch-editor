@@ -40,7 +40,7 @@ class CampTeachableExtension extends CampVisionExtension {
     // ------------------------------------------------------------ 載入模型
 
     /**
-     * 載入一個 Teachable Machine 模型，全程用右下角訊息回報。
+     * 載入一個 Teachable Machine 模型，全程用頁面上方的訊息回報。
      * @param {string} type - 'image'、'sound' 或 'pose'
      * @param {string} rawUrl - 學員貼上的網址
      * @param {object|null} current - 目前已載入的 {url, metadata}
