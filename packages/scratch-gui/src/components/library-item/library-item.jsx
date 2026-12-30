@@ -55,7 +55,9 @@ class LibraryItemComponent extends React.PureComponent {
     render () {
         return this.props.featured ? (
             <button
-                id={this.props.extensionId}
+                // Not the bare extension id: that is the id of its category in the block palette, and Blockly would
+                // move the keyboard focus there.
+                id={this.props.extensionId ? `extension-card-${this.props.extensionId}` : null}
                 className={classNames(
                     styles.libraryItem,
                     styles.featuredItem,

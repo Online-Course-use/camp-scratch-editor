@@ -112,6 +112,26 @@ class Scratch3VideoSensingBlocks {
     }
 
     /**
+     * Whether the camera has to stay on for this extension.
+     * @type {boolean}
+     */
+    get usesCamera () {
+        return this.globalVideoState !== VideoState.OFF;
+    }
+
+    onRemoved () {
+        this.isRemoved = true;
+        this._stopLoop();
+        this.reset();
+    }
+
+    onRestored () {
+        this.isRemoved = false;
+        this.firstInstall = true;
+        this._loop();
+    }
+
+    /**
      * After analyzing a frame the amount of milliseconds until another frame
      * is analyzed.
      * @type {number}
@@ -197,6 +217,8 @@ class Scratch3VideoSensingBlocks {
      * and set the video device to use them.
      */
     updateVideoDisplay () {
+        // Loading another project must not turn the camera on for a removed extension.
+        if (this.isRemoved) return;
         this.setVideoTransparency({
             TRANSPARENCY: this.globalVideoTransparency
         });
@@ -251,7 +273,7 @@ class Scratch3VideoSensingBlocks {
     }
 
     /**
-     * Stop the video sampling loop. Only used for testing.
+     * Stop the video sampling loop.
      */
     _stopLoop () {
         clearTimeout(this._loopInterval);

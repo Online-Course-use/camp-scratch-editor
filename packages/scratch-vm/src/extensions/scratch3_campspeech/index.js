@@ -217,6 +217,10 @@ class Scratch3CampSpeechBlocks {
         return this._listening;
     }
 
+    onRemoved () {
+        this._abort();
+    }
+
     /** 按下停止（紅色按鈕）時停止聆聽。 */
     _abort () {
         if (this._recognition) {

@@ -35,6 +35,14 @@ class CampTeachableExtension extends CampVisionExtension {
         this.confidenceThreshold = DEFAULT_THRESHOLD;
         this.classifying = true;
         this._crop = null;
+        this._loads = 0; // 正在載入幾個模型
+    }
+
+    /** 還在下載的模型不要了，見 _loadTeachable()。 */
+    onRemoved () {
+        super.onRemoved();
+        if (this._loads) this._ui.hide(); // 訊息面板是共用的，只關自己的「正在載入」
+        this._loads = 0;
     }
 
     // ------------------------------------------------------------ 載入模型
@@ -45,7 +53,7 @@ class CampTeachableExtension extends CampVisionExtension {
      * @param {string} rawUrl - 學員貼上的網址
      * @param {object|null} current - 目前已載入的 {url, metadata}
      * @param {function(string, object): Promise<object>} create - 用網址與函式庫建立分類器
-     * @returns {Promise<object|null>} {url, metadata, labels, classifier}；失敗或不用重新載入時回傳 null
+     * @returns {Promise<object|null>} {url, metadata, labels, classifier}；失敗、不用重新載入，或載入時擴展被移除，都回傳 null
      */
     async _loadTeachable (type, rawUrl, current, create) {
         const name = `${this._tm.TYPE_TEXT[type]}模型`;
@@ -56,25 +64,36 @@ class CampTeachableExtension extends CampVisionExtension {
             this._ui.show(e.message, {kind: 'error'});
             return null;
         }
+        const removals = this._removals;
+        const isStale = () => removals !== this._removals;
         await this._prepare();
-        if (!this.model) return null;
+        if (!this.model || isStale()) return null;
         this._ui.show(`正在載入${name}…`);
+        this._loads++;
         try {
             const metadata = await this._tm.fetchMetadata(this._scope, url, type);
+            if (isStale()) return null;
             // 同一個網址、模型沒有重新訓練過：不用重新下載
             if (current && current.url === url && String(current.metadata.timeStamp) === String(metadata.timeStamp)) {
                 this._ui.show(`${name}已經載入了`, {kind: 'ok', autoHideMs: 2000});
                 return null;
             }
             const classifier = await create(url, this.model);
+            if (isStale()) {
+                this._disposeModel({classifier});
+                return null;
+            }
             const labels = this._tm.modelLabels(metadata);
             this._ui.show(`已載入${name}（標籤：${labels.join('、')}）`, {kind: 'ok', autoHideMs: 4000});
             return {url, metadata, labels, classifier};
         } catch (e) {
+            if (isStale()) return null;
             const reason = e instanceof this._tm.TeachableError ? e.message : `${name}載入失敗（${(e && e.message) || '未知的原因'}），請確認連結正確、網路可以連到 Google`;
             console.error(`[${this._label}] 載入模型失敗`, e);
             this._ui.show(reason, {kind: 'error'});
             return null;
+        } finally {
+            if (!isStale()) this._loads--;
         }
     }
 

@@ -447,3 +447,17 @@ test('韌體版本：舊版營隊韌體提示更新', t => {
     t.notOk(campFirmwareOutdated(''));
     t.end();
 });
+
+test('中斷連線前先停下一直響的蜂鳴器，進行中的迴圈也中止', async t => {
+    const ext = new Arduino({});
+    const log = [];
+    ext.link = {write: async b => { log.push(...sysexes(b)); }, close: async () => { log.push('close'); }};
+    ext.connected = true;
+    ext.firmware = 'CampFirmata.ino 2.5';
+    await ext.toneOn({PIN: '8', NOTE: '262'});
+    log.length = 0;
+    const {epoch} = ext;
+    await ext.disconnect();
+    t.same(log, [[CAMP.TONE, 8, 0, 0, 0, 0, 0, 0], 'close']);
+    t.not(ext.epoch, epoch);
+});

@@ -1,6 +1,7 @@
 const dispatch = require('../dispatch/central-dispatch');
 const log = require('../util/log');
 const maybeFormatMessage = require('../util/maybe-format-message');
+const {getExtensionIdForOpcode} = require('../serialization/sb3');
 
 const BlockType = require('./block-type');
 
@@ -96,6 +97,15 @@ class ExtensionManager {
         this._loadedExtensions = new Map();
 
         /**
+         * Map of removed extension IDs to what is needed to bring each one back. A removed extension keeps its
+         * instance: extensions have no way to undo what their constructors set up (listeners, timers, renderer skins),
+         * so constructing a second one would leave two at work.
+         * @type {Map.<string,{serviceName: string, peripheral: object|undefined}>}
+         * @private
+         */
+        this._removedExtensions = new Map();
+
+        /**
          * Keep a reference to the runtime so we can construct internal extension objects.
          * TODO: remove this in favor of extensions accessing the runtime as a service.
          * @type {Runtime}
@@ -136,6 +146,11 @@ class ExtensionManager {
             return;
         }
 
+        if (this._removedExtensions.has(extensionId)) {
+            this._restoreExtension(extensionId);
+            return;
+        }
+
         const extension = builtinExtensions[extensionId]();
         const extensionInstance = new extension(this.runtime);
         const serviceName = this._registerInternalExtension(extensionInstance);
@@ -156,6 +171,11 @@ class ExtensionManager {
                 return Promise.resolve();
             }
 
+            if (this._removedExtensions.has(extensionURL)) {
+                this._restoreExtension(extensionURL);
+                return Promise.resolve();
+            }
+
             const extension = builtinExtensions[extensionURL]();
             const extensionInstance = new extension(this.runtime);
             const serviceName = this._registerInternalExtension(extensionInstance);
@@ -170,6 +190,81 @@ class ExtensionManager {
             this.pendingExtensions.push({extensionURL, resolve, reject});
             dispatch.addWorker(worker);
         });
+    }
+
+    /**
+     * Find what keeps an extension from being removed.
+     * @param {string} extensionId - the ID of a loaded extension
+     * @returns {{isBusy: boolean, targets: Array.<Target>}} whether the extension is in the middle of something that
+     * must not be interrupted (its `busy` property), and the sprites (or the stage) with blocks from this extension
+     */
+    getRemovalBlockers (extensionId) {
+        const extension = dispatch.services[this._loadedExtensions.get(extensionId)];
+        return {
+            isBusy: Boolean(extension && extension.busy),
+            targets: this.runtime.targets
+                .filter(target => target.isOriginal && this._usesExtension(target, extensionId))
+        };
+    }
+
+    /**
+     * Take an extension out of the palette and stop what it is doing. Does nothing if `getRemovalBlockers` finds a
+     * reason not to. Loading the extension again brings it back.
+     * @param {string} extensionId - the ID of a loaded internal extension
+     * @returns {boolean} true if the extension was removed
+     */
+    removeExtension (extensionId) {
+        if (!this.isExtensionLoaded(extensionId)) return false;
+        const {isBusy, targets} = this.getRemovalBlockers(extensionId);
+        if (isBusy || targets.length > 0) return false;
+
+        const serviceName = this._loadedExtensions.get(extensionId);
+        const extension = dispatch.services[serviceName];
+        const peripheral = this.runtime.peripheralExtensions[extensionId];
+        this._loadedExtensions.delete(extensionId);
+        this._removedExtensions.set(extensionId, {serviceName, peripheral});
+
+        const usedCamera = extension.usesCamera;
+        if (extension.onRemoved) extension.onRemoved();
+        if (usedCamera && !this._isCameraInUse()) this.runtime.ioDevices.video.disableVideo();
+        this.runtime.disconnectPeripheral(extensionId);
+        delete this.runtime.peripheralExtensions[extensionId];
+        this.runtime._removeExtensionPrimitives(extensionId);
+        return true;
+    }
+
+    /**
+     * Bring back removed extensions whose blocks have returned, e.g. by undoing a deletion or pasting.
+     * @param {Target} target - the sprite (or the stage) that got new blocks
+     */
+    restoreUsedExtensions (target) {
+        for (const extensionId of Array.from(this._removedExtensions.keys())) {
+            if (this._usesExtension(target, extensionId)) this._restoreExtension(extensionId);
+        }
+    }
+
+    /**
+     * @param {string} extensionId - the ID of a removed extension
+     * @private
+     */
+    _restoreExtension (extensionId) {
+        const {serviceName, peripheral} = this._removedExtensions.get(extensionId);
+        const extension = dispatch.services[serviceName];
+        this._removedExtensions.delete(extensionId);
+        this._loadedExtensions.set(extensionId, serviceName);
+        if (peripheral) this.runtime.registerPeripheralExtension(extensionId, peripheral);
+        if (extension.onRestored) extension.onRestored();
+        this.registerExtensionServiceSync(serviceName);
+    }
+
+    _usesExtension (target, extensionId) {
+        return Object.values(target.blocks._blocks)
+            .some(block => getExtensionIdForOpcode(block.opcode) === extensionId);
+    }
+
+    _isCameraInUse () {
+        return Array.from(this._loadedExtensions.values())
+            .some(serviceName => dispatch.services[serviceName].usesCamera);
     }
 
     /**

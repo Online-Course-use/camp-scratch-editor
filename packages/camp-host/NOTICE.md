@@ -9,6 +9,7 @@
 |---|---|---|
 | 編輯器外殼 | `packages/camp-host/` | 本套件。來源是主平台的「積木編輯器宿主」（同為 AGPL-3.0），2026-11 複製進來並改為營隊用途 |
 | 擴展註冊與清單卡片 | `packages/scratch-vm/src/extension-support/extension-manager.js`、`packages/scratch-gui/src/lib/libraries/extensions/index.jsx` | 把營隊擴展加進官方「添加擴展」清單 |
+| 移除擴充功能 | `packages/scratch-gui/src/components/remove-extension/`、`packages/scratch-gui/src/containers/extension-library.jsx`、`packages/scratch-vm/src/extension-support/extension-manager.js`、`packages/scratch-vm/src/engine/runtime.js` | 已加入的擴充功能可以從清單卡片移除，積木區就不再顯示；作品還有它的積木時不移除（2026-12-30） |
 | 8×8 LED 矩陣欄位 | `packages/scratch-gui/src/lib/camp-matrix8.js`、`packages/scratch-gui/src/lib/blocks.js`、`packages/scratch-vm/src/extension-support/argument-type.js`、`packages/scratch-vm/src/engine/runtime.js` | Arduino「LED 矩陣顯示圖案」的點選格子。改寫自 scratch-blocks 2.1.19 的 `src/fields/field_matrix.ts`（5×5，Copyright 2016 Massachusetts Institute of Technology，Apache-2.0），營隊改為 8×8（2026-11-16） |
 | 舞台顯示器 id 修正 | `packages/scratch-vm/src/engine/runtime.js`、`packages/scratch-vm/src/serialization/sb3.js` | 修正上游的問題：擴展的回報積木在工具箱沒有固定 id，勾選顯示在舞台上後重新整理會重複、舊的關不掉。改為以 opcode 當 id，載入舊作品時合併重複的顯示器（2026-11-10） |
 | 8×8 矩陣積木存檔修正 | `packages/scratch-vm/src/serialization/sb3.js` | 營隊的 8×8 LED 矩陣 shadow 積木 `camp_matrix8` 會被當成擴展 `camp` 寫進作品、重新開啟時載入失敗；把 `camp` 列為非擴展前綴（2026-11-16） |

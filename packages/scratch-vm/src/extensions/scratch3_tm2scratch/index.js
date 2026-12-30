@@ -52,7 +52,6 @@ class Scratch3TM2ScratchBlocks extends CampTeachableExtension {
         /** 最近一次的聲音辨識結果 [{label, confidence}] */
         this.soundProbs = [];
         this._soundListening = false;
-        this._soundToken = 0;
     }
 
     // ------------------------------------------------------------ 圖片（走視覺基底的辨識迴圈）
@@ -100,13 +99,24 @@ class Scratch3TM2ScratchBlocks extends CampTeachableExtension {
         if (this.classifying) this._startSound();
     }
 
+    /** 聲音模型一起忘掉：加回來時不能自己打開麥克風，要等學員再設定一次模型網址。 */
+    onRemoved () {
+        super.onRemoved();
+        this._stopSound();
+        this._disposeModel(this.sound);
+        this.sound = null;
+    }
+
     _startSound () {
         if (!this.sound || this._soundListening) return;
         this._soundListening = true;
-        const token = ++this._soundToken;
-        try {
-            this.sound.classifier.classify((err, results) => {
-                if (token !== this._soundToken || !this._soundListening) return;
+        const sound = this.sound;
+        if (sound.isStarting) return; // 還在等使用者允許麥克風，允許後會看現在要不要聽
+        const isWanted = () => sound === this.sound && this._soundListening;
+        sound.isStarting = true;
+        (async () => {
+            await sound.classifier.classify((err, results) => {
+                if (!isWanted()) return;
                 if (err) {
                     this._soundListening = false;
                     this.soundProbs = [];
@@ -119,16 +129,23 @@ class Scratch3TM2ScratchBlocks extends CampTeachableExtension {
                 }
                 this.soundProbs = (results || []).map(r => ({label: String(r.label), confidence: r.confidence}));
             });
-        } catch (e) {
-            this._soundListening = false;
-        }
+        })().catch(() => {
+            if (isWanted()) this._soundListening = false;
+        }).then(() => {
+            sound.isStarting = false;
+            if (!isWanted()) this._closeMicrophone(sound);
+        });
     }
 
     _stopSound () {
-        this._soundToken++;
         this._soundListening = false;
         this.soundProbs = [];
-        const recognizer = this.sound && this.sound.classifier.model && this.sound.classifier.model.model;
+        this._closeMicrophone(this.sound);
+    }
+
+    /** 還在等使用者允許時沒有東西可以關，由 _startSound() 在允許之後關。 */
+    _closeMicrophone (sound) {
+        const recognizer = sound && sound.classifier.model && sound.classifier.model.model;
         try {
             if (recognizer && recognizer.isListening && recognizer.isListening()) recognizer.stopListening();
         } catch (e) {

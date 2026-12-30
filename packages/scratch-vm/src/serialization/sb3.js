@@ -1370,6 +1370,7 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         // the monitor block is not target specific (because the block gets recycled).
         existingMonitorBlock.isMonitored = monitorData.visible;
         existingMonitorBlock.targetId = monitorData.targetId;
+        runtime.monitorBlocks.resetCache();
     } else {
         // If a monitor block doesn't already exist for this monitor,
         // construct a monitor block to add to the monitor blocks container
@@ -1402,12 +1403,13 @@ const deserializeMonitor = function (monitorData, runtime, targets, extensions) 
         }
 
         runtime.monitorBlocks.createBlock(monitorBlock);
+    }
 
-        // If the block is from an extension, record it.
-        const extensionID = getExtensionIdForOpcode(monitorBlock.opcode);
-        if (extensionID) {
-            extensions.extensionIDs.add(extensionID);
-        }
+    // If the block is from an extension, record it. The block may exist without the extension: removing an extension
+    // from the palette keeps its monitor blocks.
+    const extensionID = getExtensionIdForOpcode(monitorData.opcode);
+    if (extensionID) {
+        extensions.extensionIDs.add(extensionID);
     }
 
     runtime.requestAddMonitor(MonitorRecord(monitorData));

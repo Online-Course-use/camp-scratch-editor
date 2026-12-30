@@ -39,22 +39,29 @@ async function listCameras (scope = globalThis) {
  * @param {object} video - runtime.ioDevices.video（影像必須已經開啟）
  * @param {string} deviceId - 要換成的攝影機
  * @param {object} scope - 瀏覽器的 window
+ * @param {function(): boolean} isWanted - 等到攝影機之後再問一次還要不要換
  * @returns {Promise<void>} 失敗時丟出錯誤
  */
-async function useCamera (video, deviceId, scope = globalThis) {
+async function useCamera (video, deviceId, scope = globalThis, isWanted = () => true) {
     const provider = video && video.provider;
     if (!provider || !provider._video) throw new Error('影像還沒開啟');
     const md = scope.navigator && scope.navigator.mediaDevices;
     if (!md || !md.getUserMedia) throw new Error('這個瀏覽器不能選擇攝影機');
+    const el = provider._video;
     const stream = await md.getUserMedia({
         audio: false,
         video: {deviceId: {exact: deviceId}, width: {min: 480, ideal: 640}, height: {min: 360, ideal: 480}}
     });
+    if (provider._video !== el || !isWanted()) {
+        // 等待時影像被關掉，或已經不要換了：新的攝影機沒有人會再關它
+        stream.getTracks().forEach(t => t.stop());
+        throw new Error('影像已經關閉');
+    }
     const track = stream.getVideoTracks()[0];
     const old = provider._track;
-    provider._video.srcObject = stream;
-    if (provider._video.play) {
-        const p = provider._video.play();
+    el.srcObject = stream;
+    if (el.play) {
+        const p = el.play();
         if (p && p.catch) p.catch(() => {});
     }
     provider._track = track;

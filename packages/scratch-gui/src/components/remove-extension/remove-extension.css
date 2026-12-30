@@ -1,0 +1,102 @@
+@import "../../css/colors.css";
+@import "../../css/units.css";
+
+.button, .removed, .reason {
+    position: absolute;
+    top: calc(2 * $space);
+    background: $ui-white;
+    box-shadow: 0 0 .5rem hsla(0, 0%, 0%, .25);
+    color: $text-primary;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: .875rem;
+}
+
+[dir="ltr"] .button, [dir="ltr"] .removed, [dir="ltr"] .reason {
+    right: calc(2 * $space);
+    transform-origin: top right;
+}
+
+[dir="rtl"] .button, [dir="rtl"] .removed, [dir="rtl"] .reason {
+    left: calc(2 * $space);
+    transform-origin: top left;
+}
+
+.button, .removed {
+    height: 2rem;
+    padding: 0 .875rem;
+    border: 0;
+    border-radius: 1rem;
+    font-weight: bold;
+    line-height: 2rem;
+}
+
+.button {
+    cursor: pointer;
+    transition: transform 120ms ease-out;
+}
+
+/* A larger target for fingers. */
+.button::after {
+    content: "";
+    position: absolute;
+    inset: -.375rem;
+}
+
+.button:hover {
+    color: $looks-secondary;
+}
+
+.button:focus-visible {
+    outline: 2px solid $looks-secondary;
+    outline-offset: 2px;
+}
+
+.button:active {
+    transform: scale(.96);
+}
+
+/* Stays clickable while visible, so that a double click does not reach the card and add the extension again. */
+.removed {
+    animation: leave 160ms ease-in 1200ms forwards;
+}
+
+/* Comes out of the button that was clicked. */
+.reason {
+    top: calc(2 * $space + 2.5rem);
+    max-width: 15rem;
+    max-height: 7.5rem;
+    overflow-y: auto;
+    padding: .5rem .75rem;
+    border-radius: $space;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    animation: enter 160ms ease-out;
+}
+
+@keyframes enter {
+    from {
+        opacity: 0;
+        transform: translateY(-.5rem) scale(.96);
+    }
+}
+
+@keyframes leave {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .button:active {
+        transform: none;
+    }
+
+    .removed {
+        animation-duration: 1ms;
+    }
+
+    .reason {
+        animation: none;
+    }
+}

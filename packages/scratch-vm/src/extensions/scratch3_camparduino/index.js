@@ -100,15 +100,7 @@ class Scratch3CampArduinoBlocks {
         });
         parts.initParts(this);
         if (runtime && runtime.on) {
-            runtime.on('PROJECT_STOP_ALL', () => {
-                this.epoch++;
-                // 按停止時讓一直響的蜂鳴器停下來
-                if (this.connected && this.tonePin !== undefined && this.tonePin !== null) {
-                    this._send(parts.encodeToneStop(this.tonePin));
-                    this.pinModes.delete(this.tonePin);
-                    this.tonePin = null;
-                }
-            });
+            runtime.on('PROJECT_STOP_ALL', () => this._halt());
         }
         SerialLink.onUnplugged(port => this._portUnplugged(port));
         if (runtime && runtime.registerPeripheralExtension) {
@@ -423,11 +415,22 @@ class Scratch3CampArduinoBlocks {
         }
     }
 
+    /** 中止進行中的等待與迴圈，並停下一直響的蜂鳴器。 */
+    async _halt () {
+        this.epoch++;
+        const pin = this.tonePin;
+        if (!this.connected || pin === undefined || pin === null) return;
+        this.tonePin = null;
+        this.pinModes.delete(pin);
+        await this._send(parts.encodeToneStop(pin));
+    }
+
     async disconnect () {
         if (this.busy) return;
         this.busy = true;
         this._update({activity: 'disconnecting', status: '中斷連線中…'});
         try {
+            await this._halt(); // 斷線後就沒辦法叫蜂鳴器停了
             await this._close();
         } finally {
             this.busy = false;

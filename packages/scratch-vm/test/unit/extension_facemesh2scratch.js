@@ -630,3 +630,101 @@ test('vision：每秒辨識次數', t => {
     t.equal(m.rate, 0);
     t.end();
 });
+
+test('從積木區移除後停止辨識，加回來時和第一次一樣', async t => {
+    const runtime = makeRuntime();
+    const ui = makeUi();
+    const schedule = makeSchedule();
+    const counters = {};
+    const ext = new Facemesh(runtime, {loadMl5: () => Promise.resolve(makeMl5([[face(100, 100)]], counters)), ui, schedule, scope: {}});
+    await ext.ready;
+    await new Promise(r => setTimeout(r, 0));
+    t.equal(ext.detections.length, 1);
+    t.equal(ext.usesCamera, true);
+    ext.videoToggle({VIDEO_STATE: 'off'});
+    t.equal(ext.usesCamera, false, '影像關掉就不需要攝影機');
+    await ext.videoToggle({VIDEO_STATE: 'on'});
+    await new Promise(r => setTimeout(r, 0));
+
+    ext.onRemoved();
+    t.same(ext.detections, []);
+    await schedule.runNext();
+    t.equal(schedule.pending(), 0, '不再排下一次辨識');
+
+    // 辨識舞台時也要停
+    await ext.setInput({INPUT: 'stage'});
+    t.equal(schedule.pending(), 0);
+    await ext.setInput({INPUT: 'camera'});
+
+    const enabled = runtime.ioDevices.video.enabled;
+    ext.onRestored();
+    await ext.ready;
+    await new Promise(r => setTimeout(r, 0));
+    t.equal(runtime.ioDevices.video.enabled, enabled + 1);
+    t.equal(ext.detections.length, 1);
+    t.equal(counters.loads, 1, '模型不用重新載入');
+});
+
+test('模型還在載入就移除：收掉載入訊息，載入完不再跳訊息', async t => {
+    const ui = makeUi();
+    let hidden = 0;
+    ui.hide = () => hidden++;
+    let finish;
+    const ext = new Facemesh(makeRuntime(), {loadMl5: () => new Promise(r => (finish = r)), ui, schedule: makeSchedule(), scope: {}});
+    await new Promise(r => setTimeout(r, 0));
+    const shown = ui.shown.length;
+    ext.onRemoved();
+    t.equal(hidden, 1);
+    finish(makeMl5([[]]));
+    await ext.ready;
+    t.equal(ui.shown.length, shown);
+    ext.onRemoved();
+    t.equal(hidden, 1, '沒有自己的載入訊息時，不去關別人的訊息');
+});
+
+test('vision：等待切換攝影機時影像被關掉，新的攝影機也要關', async t => {
+    const vision = require('../../src/extensions/camp_shared/vision');
+    let stopped = 0;
+    let give;
+    const track = {stop: () => stopped++};
+    const stream = {getVideoTracks: () => [track], getTracks: () => [track]};
+    const provider = {_video: {}, _track: null};
+    const scope = {navigator: {mediaDevices: {getUserMedia: () => new Promise(r => (give = r))}}};
+    const switching = vision.useCamera({provider}, 'b', scope);
+    provider._video = null;
+    give(stream);
+    await t.rejects(switching);
+    t.equal(stopped, 1);
+    t.equal(provider._track, null);
+});
+
+test('切換攝影機時移除：別的擴展還在用同一支攝影機，晚到的切換不能蓋掉它', async t => {
+    const realVision = require('../../src/extensions/camp_shared/vision');
+    const stopped = [];
+    const makeStream = name => {
+        const track = {stop: () => stopped.push(name)};
+        return {getVideoTracks: () => [track], getTracks: () => [track]};
+    };
+    let give;
+    const scope = {navigator: {mediaDevices: {getUserMedia: () => new Promise(r => (give = r))}}};
+    const vision = {
+        listCameras: () => Promise.resolve([{deviceId: 'a', label: 'A'}, {deviceId: 'b', label: 'B'}]),
+        useCamera: (video, id, _scope, isWanted) => realVision.useCamera(video, id, scope, isWanted)
+    };
+    const {ext, ui} = await make({vision});
+    const {provider} = ext.runtime.ioDevices.video;
+    const el = {srcObject: 'A'};
+    provider._video = el;
+    provider._track = {stop: () => stopped.push('A')};
+    const switching = ext.selectCamera({CAMERA: '2'});
+    await new Promise(r => setTimeout(r, 0));
+    const shown = ui.shown.length;
+    ext.onRemoved();
+    ext._videoOn = true; // 馬上又加回來，舊的切換一樣不算數
+    give(makeStream('B'));
+    await switching;
+    t.equal(el.srcObject, 'A');
+    t.same(stopped, ['B']);
+    t.equal(ext._cameraIndex, 0);
+    t.equal(ui.shown.length, shown, '不跳訊息');
+});

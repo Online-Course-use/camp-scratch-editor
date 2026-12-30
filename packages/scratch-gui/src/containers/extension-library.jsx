@@ -10,6 +10,7 @@ import extensionLibraryContent from '../lib/libraries/extensions/index.jsx';
 import campHiddenExtensions from '../lib/camp-hidden-extensions.js';
 
 import LibraryComponent from '../components/library/library.jsx';
+import RemoveExtension from '../components/remove-extension/remove-extension.jsx';
 import extensionIcon from '../components/action-menu/icon--sprite.svg';
 
 const messages = defineMessages({
@@ -29,8 +30,14 @@ class ExtensionLibrary extends React.PureComponent {
     constructor (props) {
         super(props);
         bindAll(this, [
-            'handleItemSelect'
+            'handleItemSelect',
+            'renderItemAction'
         ]);
+        this.state = {
+            blockers: null, // why the last extension that the user tried to remove is still there
+            blockedId: null,
+            removedIds: []
+        };
     }
     handleItemSelect (item) {
         const id = item.extensionId;
@@ -49,6 +56,33 @@ class ExtensionLibrary extends React.PureComponent {
             }
         }
     }
+    handleRemove (extensionId, event) {
+        const {extensionManager} = this.props.vm;
+        if (!extensionManager.removeExtension(extensionId)) {
+            this.setState({blockedId: extensionId, blockers: extensionManager.getRemovalBlockers(extensionId)});
+            return;
+        }
+        this.setState(({removedIds}) => ({
+            blockedId: null,
+            blockers: null,
+            removedIds: [...removedIds, extensionId]
+        }));
+        // The button is going away, so hand the keyboard focus to the card, which comes right before it.
+        event.currentTarget.previousElementSibling.focus({preventScroll: true});
+    }
+    renderItemAction ({extensionId, name}) {
+        const isLoaded = this.props.vm.extensionManager.isExtensionLoaded(extensionId);
+        if (!isLoaded && !this.state.removedIds.includes(extensionId)) return null;
+        return (
+            <RemoveExtension
+                blockers={this.state.blockedId === extensionId ? this.state.blockers : null}
+                extensionName={typeof name === 'string' ? name : this.props.intl.formatMessage(name.props)}
+                isRemoved={!isLoaded}
+                // eslint-disable-next-line react/jsx-no-bind
+                onRemove={event => this.handleRemove(extensionId, event)}
+            />
+        );
+    }
     render () {
         const extensionLibraryThumbnailData = extensionLibraryContent
             .filter(extension => !campHiddenExtensions.includes(extension.extensionId))
@@ -61,6 +95,7 @@ class ExtensionLibrary extends React.PureComponent {
                 data={extensionLibraryThumbnailData}
                 filterable={false}
                 id="extensionLibrary"
+                renderItemAction={this.renderItemAction}
                 title={this.props.intl.formatMessage(messages.extensionTitle)}
                 visible={this.props.visible}
                 onItemSelected={this.handleItemSelect}
