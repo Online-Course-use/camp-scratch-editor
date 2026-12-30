@@ -10,7 +10,7 @@ import extensionLibraryContent from '../lib/libraries/extensions/index.jsx';
 import campHiddenExtensions from '../lib/camp-hidden-extensions.js';
 
 import LibraryComponent from '../components/library/library.jsx';
-import RemoveExtension from '../components/remove-extension/remove-extension.jsx';
+import ExtensionCheckbox from '../components/extension-checkbox/extension-checkbox.jsx';
 import extensionIcon from '../components/action-menu/icon--sprite.svg';
 
 const messages = defineMessages({
@@ -56,7 +56,7 @@ class ExtensionLibrary extends React.PureComponent {
             }
         }
     }
-    handleRemove (extensionId, event) {
+    handleUncheck (extensionId, event) {
         const {extensionManager} = this.props.vm;
         if (!extensionManager.removeExtension(extensionId)) {
             this.setState({blockedId: extensionId, blockers: extensionManager.getRemovalBlockers(extensionId)});
@@ -67,19 +67,19 @@ class ExtensionLibrary extends React.PureComponent {
             blockers: null,
             removedIds: [...removedIds, extensionId]
         }));
-        // The button is going away, so hand the keyboard focus to the card, which comes right before it.
-        event.currentTarget.previousElementSibling.focus({preventScroll: true});
+        // The checkbox is going away, so hand the keyboard focus to the card, which comes right before it.
+        event.currentTarget.parentElement.previousElementSibling.focus({preventScroll: true});
     }
     renderItemAction ({extensionId, name}) {
         const isLoaded = this.props.vm.extensionManager.isExtensionLoaded(extensionId);
         if (!isLoaded && !this.state.removedIds.includes(extensionId)) return null;
         return (
-            <RemoveExtension
+            <ExtensionCheckbox
                 blockers={this.state.blockedId === extensionId ? this.state.blockers : null}
                 extensionName={typeof name === 'string' ? name : this.props.intl.formatMessage(name.props)}
-                isRemoved={!isLoaded}
+                isChecked={isLoaded}
                 // eslint-disable-next-line react/jsx-no-bind
-                onRemove={event => this.handleRemove(extensionId, event)}
+                onUncheck={event => this.handleUncheck(extensionId, event)}
             />
         );
     }
