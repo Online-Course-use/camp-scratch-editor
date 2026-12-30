@@ -5,6 +5,7 @@ import {Provider} from 'react-redux';
 import configureStore from 'redux-mock-store';
 
 import ExtensionLibrary from '../../../src/containers/extension-library.jsx';
+import {ModalFocusProvider} from '../../../src/contexts/modal-focus-context.jsx';
 import campMessages from '../../../src/lib/camp-messages.js';
 import {PLATFORM} from '../../../src/lib/platform.js';
 import {renderWithIntl} from '../../helpers/intl-helpers.jsx';
@@ -23,21 +24,22 @@ describe('ExtensionLibrary container', () => {
     const open = (locale = 'zh-tw') => {
         renderWithIntl(
             <Provider store={configureStore()(state)}>
-                <ExtensionLibrary
-                    vm={vm}
-                    onCategorySelected={onCategorySelected}
-                    onRequestClose={onRequestClose}
-                />
+                <ModalFocusProvider>
+                    <ExtensionLibrary
+                        vm={vm}
+                        onCategorySelected={onCategorySelected}
+                        onRequestClose={onRequestClose}
+                    />
+                </ModalFocusProvider>
             </Provider>,
             {locale, messages: locale === 'en' ? {} : {...campMessages[locale], 'gui.stageSelector.stage': '舞台'}}
         );
         act(() => jest.runAllTimers()); // the library shows a spinner first
     };
     // Queries by role are slow on a page with this many cards.
-    const removeButtons = () => screen.queryAllByLabelText(/^移除「/);
-    const removeArduino = () => fireEvent.click(screen.getByLabelText('移除「Arduino Uno」'));
+    const checkboxes = () => [...document.querySelectorAll('[type=checkbox]')];
+    const arduino = () => screen.getByLabelText('Arduino Uno');
     const alert = () => document.querySelector('[role=alert]');
-    const status = () => document.querySelector('#extension-card-camparduino ~ [role=status]');
 
     beforeEach(() => {
         jest.useFakeTimers();
@@ -58,24 +60,47 @@ describe('ExtensionLibrary container', () => {
         jest.useRealTimers();
     });
 
-    test('only extensions that were added can be removed', () => {
+    test('only extensions that were added have a checkbox', () => {
         open();
-        expect(removeButtons().map(button => button.getAttribute('aria-label')))
-            .toEqual(['移除「Arduino Uno」', '移除「Music」']);
+        expect(checkboxes().map(box => [box.getAttribute('aria-label'), box.checked]))
+            .toEqual([['Arduino Uno', true], ['Music', true]]);
     });
 
-    test('removing says so on the card and keeps the library open', () => {
+    test('unchecking removes the extension and keeps the library open', () => {
         open();
-        removeArduino();
+        fireEvent.click(arduino());
         expect(vm.extensionManager.removeExtension).toHaveBeenCalledWith('camparduino');
-        expect(status()).toHaveTextContent('已移除');
-        expect(removeButtons()).toHaveLength(1);
+        expect(arduino()).not.toBeChecked();
+        expect(arduino()).toBeDisabled(); // it is on its way out
+        expect(document.querySelector('#extension-card-camparduino ~ [role=status]'))
+            .toHaveTextContent('「Arduino Uno」已取消勾選');
         expect(document.getElementById('extension-card-camparduino')).toHaveFocus();
         loaded.add('camparduino'); // e.g. another project was loaded behind the library
-        fireEvent.click(removeButtons()[0]);
-        expect(removeButtons()).toHaveLength(1);
+        fireEvent.click(screen.getByLabelText('Music'));
+        expect(arduino()).toBeChecked();
+        expect(arduino()).toBeEnabled();
         expect(onCategorySelected).not.toHaveBeenCalled();
         expect(onRequestClose).not.toHaveBeenCalled();
+    });
+
+    test('the area around the box works too, and the rest of the card still selects the extension', () => {
+        open();
+        fireEvent.click(arduino().closest('label'));
+        expect(arduino()).not.toBeChecked();
+        expect(onCategorySelected).not.toHaveBeenCalled();
+        fireEvent.click(document.getElementById('extension-card-music'));
+        expect(onCategorySelected).toHaveBeenCalledWith('music');
+        expect(onRequestClose).toHaveBeenCalled();
+    });
+
+    test('only the space key is kept from the key handler of the page', () => {
+        const onKeyUp = jest.fn(event => event.key);
+        document.addEventListener('keyup', onKeyUp);
+        open();
+        fireEvent.keyUp(arduino(), {key: ' '});
+        fireEvent.keyUp(arduino(), {key: 'a'});
+        document.removeEventListener('keyup', onKeyUp);
+        expect(onKeyUp.mock.results.map(({value}) => value)).toEqual(['a']);
     });
 
     test.each([
@@ -85,28 +110,27 @@ describe('ExtensionLibrary container', () => {
     ])('an extension in use stays, with the sprites that use it (%#)', (targets, reason) => {
         blockers = {isBusy: false, targets};
         open();
-        removeArduino();
+        fireEvent.click(arduino());
         expect(alert()).toHaveTextContent(reason);
-        expect(removeButtons()).toHaveLength(2);
+        expect(arduino()).toBeChecked();
     });
 
     test('an extension that is busy stays until it finishes', () => {
         blockers = {isBusy: true, targets: []};
         open();
-        removeArduino();
-        expect(alert()).toHaveTextContent('正在使用中，完成後再移除');
+        fireEvent.click(arduino());
+        expect(alert()).toHaveTextContent('正在使用中，請等它完成');
+        expect(arduino()).toBeChecked();
         blockers = {isBusy: false, targets: []};
-        removeArduino();
+        fireEvent.click(arduino());
         expect(alert()).toBeNull();
-        expect(status()).toHaveTextContent('已移除');
+        expect(arduino()).not.toBeChecked();
     });
 
     test('is translated', () => {
         blockers = {isBusy: false, targets: [stage, sprite('Cat')]};
         open('en');
-        const button = screen.getByLabelText('Remove Arduino Uno');
-        expect(button).toHaveTextContent('Remove');
-        fireEvent.click(button);
+        fireEvent.click(arduino());
         expect(alert()).toHaveTextContent('First delete the Arduino Uno blocks in Stage and Cat');
     });
 });

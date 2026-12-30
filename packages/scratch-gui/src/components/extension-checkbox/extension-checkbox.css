@@ -1,0 +1,156 @@
+@import "../../css/colors.css";
+@import "../../css/units.css";
+
+/* Larger than the box, for fingers. */
+.target {
+    position: absolute;
+    top: calc(1.5 * $space);
+    display: flex;
+    padding: .375rem;
+    cursor: pointer;
+}
+
+[dir="ltr"] .target {
+    right: calc(1.5 * $space);
+}
+
+[dir="rtl"] .target {
+    left: calc(1.5 * $space);
+}
+
+.checkbox {
+    display: grid;
+    place-content: center;
+    box-sizing: border-box;
+    width: 2rem;
+    height: 2rem;
+    margin: 0;
+    appearance: none;
+    background: $ui-white;
+    border: 2px solid $text-primary;
+    border-radius: $space;
+    /* The ring keeps the box visible on pictures of any color. */
+    box-shadow: 0 0 0 2px $ui-white, 0 0 .5rem 2px hsla(0, 0%, 0%, .25);
+    cursor: pointer;
+    transition: background-color 120ms ease-out, border-color 120ms ease-out, transform 120ms ease-out;
+}
+
+.checkbox::before {
+    content: "";
+    width: 1.125rem;
+    height: 1.125rem;
+    background: $ui-white;
+    clip-path: polygon(14% 44%, 0 60%, 42% 98%, 100% 20%, 84% 7%, 40% 69%);
+    transform: scale(0);
+    transition: transform 120ms ease-out;
+}
+
+.checkbox:checked {
+    background: $looks-secondary;
+    border-color: $looks-secondary;
+}
+
+.checkbox:checked::before {
+    transform: scale(1);
+}
+
+.checkbox:focus-visible {
+    outline: 2px solid $looks-secondary;
+    outline-offset: 3px;
+}
+
+.target:active .checkbox:enabled {
+    transform: scale(.94);
+}
+
+/* Shows the empty box first. It still takes clicks, so that a double click does not reach the card and add the
+   extension again. */
+.leaving {
+    cursor: auto;
+    animation: leave 160ms ease-in 600ms forwards;
+}
+
+.leaving .checkbox {
+    cursor: auto;
+}
+
+.announcement {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* Comes out of the box that was clicked. */
+.reason {
+    position: absolute;
+    top: calc(1.5 * $space + 3.25rem);
+    max-width: 15rem;
+    max-height: 7.5rem;
+    overflow-y: auto;
+    padding: .5rem .75rem;
+    background: $ui-white;
+    border-radius: $space;
+    box-shadow: 0 0 .5rem hsla(0, 0%, 0%, .25);
+    color: $text-primary;
+    font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+    font-size: .875rem;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+    animation: enter 160ms ease-out;
+}
+
+[dir="ltr"] .reason {
+    right: calc(1.5 * $space + .375rem);
+    transform-origin: top right;
+}
+
+[dir="rtl"] .reason {
+    left: calc(1.5 * $space + .375rem);
+    transform-origin: top left;
+}
+
+@keyframes enter {
+    from {
+        opacity: 0;
+        transform: translateY(-.5rem) scale(.96);
+    }
+}
+
+@keyframes leave {
+    to {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
+
+/* High contrast mode replaces the colors that the check mark is drawn with, so the browser draws the box instead. */
+@media (forced-colors: active) {
+    .checkbox {
+        appearance: auto;
+    }
+
+    .checkbox::before {
+        content: none;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .checkbox, .checkbox::before {
+        transition: none;
+    }
+
+    .target:active .checkbox:enabled {
+        transform: none;
+    }
+
+    .leaving {
+        animation-duration: 1ms;
+    }
+
+    .reason {
+        animation: none;
+    }
+}
