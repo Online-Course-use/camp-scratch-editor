@@ -66,10 +66,13 @@ describe('ArduinoControls container', () => {
         expect(extension.disconnect).toHaveBeenCalledTimes(1);
     });
 
-    test('shows flashing progress and disables every action meanwhile', () => {
+    test.each([
+        [{phase: 'flashing', progress: 45}, '燒錄中… 45%'],
+        [{phase: 'disconnecting'}, 'Arduino 中斷連線中…']
+    ])('shows what is in progress and disables every action meanwhile: %j', (state, label) => {
         renderWithIntl(<ArduinoControls vm={{runtime}} />);
-        update({phase: 'flashing', portSelected: true, progress: 45});
-        expect(trigger()).toHaveTextContent('燒錄中… 45%');
+        update({portSelected: true, ...state});
+        expect(trigger()).toHaveTextContent(label);
         openMenu();
         for (const name of ['更換連接埠', '燒錄韌體', '連線', '中斷連線']) {
             expect(screen.getByRole('button', {name})).toBeDisabled();

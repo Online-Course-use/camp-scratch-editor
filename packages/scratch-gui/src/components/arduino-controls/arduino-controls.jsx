@@ -22,6 +22,11 @@ const phaseMessages = defineMessages({
         defaultMessage: 'Arduino 連線中…',
         description: 'Arduino button label while connecting to the board'
     },
+    disconnecting: {
+        id: 'gui.arduinoControls.disconnecting',
+        defaultMessage: 'Arduino 中斷連線中…',
+        description: 'Arduino button label while the connection to the board is being closed'
+    },
     flashing: {
         id: 'gui.arduinoControls.flashing',
         defaultMessage: '燒錄中… {progress}',
