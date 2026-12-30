@@ -6,7 +6,11 @@
  * 營隊自行撰寫（AGPL-3.0）。規格見營隊平台 SPEC 7.5、7.7.7。
  *
  * 設計重點：
- * - 連線與燒錄都必須由使用者點擊積木觸發（瀏覽器要求手勢才能開連接埠選擇視窗），不能在綠旗時自動執行。
+ * - 連線與燒錄都必須由使用者點擊觸發（瀏覽器要求手勢才能開連接埠選擇視窗），不能在綠旗時自動執行。
+ *   入口是綠旗右邊的 Arduino 按鈕（scratch-gui 的 containers/arduino-controls.jsx）：它經由
+ *   runtime.peripheralExtensions.camparduino 直接呼叫 selectPort／connect／disconnect／flashFirmware，
+ *   並監聽 runtime 的 CAMP_ARDUINO_UPDATE 事件更新畫面。
+ * - connect、disconnect、flashFirmware 積木不顯示在積木區，但保留給已經用到它們的作品。
  * - 板子拔掉、通訊失敗時：回報「未連線」並停止程式，**不得讓編輯器當掉**；積木在未連線時一律安全地什麼都不做。
  */
 const ArgumentType = require('../../extension-support/argument-type');
@@ -35,6 +39,9 @@ const campFirmwareOutdated = firmware => {
     return major < FIRMWARE_MIN[0] || (major === FIRMWARE_MIN[0] && minor < FIRMWARE_MIN[1]);
 };
 
+/** 連線狀態改變時由 runtime 送出的事件，內容是 getConnectionState() 的回傳值。 */
+const STATE_EVENT = 'CAMP_ARDUINO_UPDATE';
+
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 const DIGITAL_PINS = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13];
@@ -62,6 +69,9 @@ class Scratch3CampArduinoBlocks {
         this.link = null;
         this.connected = false;
         this.busy = false;
+        this.port = null; // 使用者選過的連接埠；連線與燒錄共用，不必每次重選
+        this.activity = null; // 進行中的動作：'selecting'、'connecting'、'flashing'，沒有時為 null
+        this.progress = null; // 燒錄進度（0–100）
         this.status = '未連線';
         this.firmware = '';
         this.version = '';
@@ -99,25 +109,29 @@ class Scratch3CampArduinoBlocks {
                 }
             });
         }
+        SerialLink.onUnplugged(port => this._portUnplugged(port));
+        if (runtime && runtime.registerPeripheralExtension) {
+            runtime.registerPeripheralExtension('camparduino', this);
+            this._update({});
+        }
     }
 
     getInfo () {
         const level = {type: ArgumentType.STRING, menu: 'levels', defaultValue: '1'};
         const pin = (menu, def) => ({type: ArgumentType.STRING, menu, defaultValue: String(def)});
         const num = def => ({type: ArgumentType.NUMBER, defaultValue: def});
+        // 積木區的分組標題：點一下收合或展開它下面的積木，直到下一個標題（scratch-gui 的 lib/block-groups.js）
+        const group = (groupId, text, collapsed = true) =>
+            ({blockType: BlockType.BUTTON, func: 'TOGGLE_BLOCK_GROUP', groupId, text, collapsed});
         return {
             id: 'camparduino',
             name: 'Arduino Uno',
             blocks: [
-                // ---- 連線 ----
-                {opcode: 'connect', blockType: BlockType.COMMAND, text: '連接 Arduino'},
-                {opcode: 'disconnect', blockType: BlockType.COMMAND, text: '中斷連接'},
-                {opcode: 'isConnected', blockType: BlockType.BOOLEAN, text: '已連接 Arduino 嗎？'},
-                {opcode: 'firmataVersion', blockType: BlockType.REPORTER, text: 'Firmata 版本'},
-                {opcode: 'getStatus', blockType: BlockType.REPORTER, text: '連線狀態'},
-                {opcode: 'flashFirmware', blockType: BlockType.COMMAND, text: '燒錄 Firmata 韌體（點一下積木）'},
-                '---',
-                // ---- 基本輸出入 ----
+                // 舊作品可能用到，不顯示在積木區；操作改由綠旗右邊的 Arduino 按鈕
+                {opcode: 'connect', hideFromPalette: true, blockType: BlockType.COMMAND, text: '連接 Arduino'},
+                {opcode: 'disconnect', hideFromPalette: true, blockType: BlockType.COMMAND, text: '中斷連接'},
+                {opcode: 'flashFirmware', hideFromPalette: true, blockType: BlockType.COMMAND, text: '燒錄 Firmata 韌體（點一下積木）'},
+                group('basic', '基本腳位', false),
                 {
                     opcode: 'pinMode',
                     hideFromPalette: true,
@@ -168,8 +182,6 @@ class Scratch3CampArduinoBlocks {
                     text: '腳位 [PIN] 的狀態',
                     arguments: {PIN: pin('anyPins', 13)}
                 },
-                '---',
-                // ---- 常用零件 ----
                 {opcode: 'ledOn', hideFromPalette: true, blockType: BlockType.COMMAND, text: '點亮 LED（腳位 [PIN]）', arguments: {PIN: pin('digitalPins', 13)}},
                 {opcode: 'ledOff', hideFromPalette: true, blockType: BlockType.COMMAND, text: '熄滅 LED（腳位 [PIN]）', arguments: {PIN: pin('digitalPins', 13)}},
                 {
@@ -186,6 +198,7 @@ class Scratch3CampArduinoBlocks {
                     text: '蜂鳴器（腳位 [PIN]）響 [MS] 毫秒',
                     arguments: {PIN: pin('digitalPins', 8), MS: num(500)}
                 },
+                group('motor', '馬達'),
                 {
                     opcode: 'servoWrite',
                     blockType: BlockType.COMMAND,
@@ -233,9 +246,8 @@ class Scratch3CampArduinoBlocks {
                     text: '直流馬達（方向腳 [DIR] 速度腳 [PWM]）停止',
                     arguments: {DIR: pin('digitalPins', 4), PWM: pin('pwmPins', 5)}
                 },
-                ...parts.partBlocks({pin, num, text: def => ({type: ArgumentType.STRING, defaultValue: def})}),
-                '---',
-                // ---- 感測輔助 ----
+                ...parts.partBlocks({pin, num, group, text: def => ({type: ArgumentType.STRING, defaultValue: def})}),
+                group('logic', '等待與計算'),
                 {
                     opcode: 'waitDigital',
                     blockType: BlockType.COMMAND,
@@ -254,7 +266,11 @@ class Scratch3CampArduinoBlocks {
                     text: '把 [VALUE] 從 [IN_MIN]–[IN_MAX] 對應到 [OUT_MIN]–[OUT_MAX]',
                     arguments: {VALUE: num(512), IN_MIN: num(0), IN_MAX: num(1023), OUT_MIN: num(0), OUT_MAX: num(255)}
                 },
-                ...parts.mathBlocks({num, text: def => ({type: ArgumentType.STRING, defaultValue: def})})
+                ...parts.mathBlocks({num, text: def => ({type: ArgumentType.STRING, defaultValue: def})}),
+                group('status', '連線狀態'),
+                {opcode: 'isConnected', blockType: BlockType.BOOLEAN, text: '已連接 Arduino 嗎？'},
+                {opcode: 'getStatus', blockType: BlockType.REPORTER, text: '連線狀態'},
+                {opcode: 'firmataVersion', blockType: BlockType.REPORTER, text: 'Firmata 版本'}
             ],
             menus: {
                 digitalPins: {acceptReporters: true, items: pinItems(DIGITAL_PINS)},
@@ -286,21 +302,85 @@ class Scratch3CampArduinoBlocks {
 
     // ================= 連線 =================
 
-    async connect () {
-        if (this.connected || this.busy) return;
+    /** 給綠旗右邊的 Arduino 按鈕顯示用。phase：idle、selecting、connecting、flashing、connected。 */
+    getConnectionState () {
+        return {
+            phase: this.activity || (this.connected ? 'connected' : 'idle'),
+            portSelected: Boolean(this.port),
+            progress: this.progress,
+            status: this.status
+        };
+    }
+
+    _update (changes) {
+        Object.assign(this, changes);
+        if (this.runtime && this.runtime.emit) this.runtime.emit(STATE_EVENT, this.getConnectionState());
+    }
+
+    /** 選過的連接埠被拔掉：忘記它，下次連線時重新選。 */
+    _portUnplugged (port) {
+        if (!this.port || port !== this.port) return;
+        this.port = null;
+        // 連線中或燒錄中被拔掉時，由 _lost()、_reportError()、_flashError() 說明原因
+        if (!this.link && !this.activity) this.status = '未連線（USB 被拔除）';
+        this._update({});
+    }
+
+    /** 用選過的連接埠；還沒選過就跳出選擇視窗。**必須在使用者手勢之後、其他等待之前呼叫**。 */
+    async _acquireLink () {
+        const link = new SerialLink(this.port);
+        if (!this.port) {
+            await link.request();
+            this.port = link.port;
+        }
+        return link;
+    }
+
+    /** 選擇（或更換）連接埠。取消時維持原狀；換掉連線中的連接埠會先中斷連線。 */
+    async selectPort () {
+        if (this.busy) return;
         if (!SerialLink.supported()) {
-            this.status = '錯誤：這個瀏覽器不支援序列埠，請改用 Chrome 或 Edge';
-            ui.show('請改用 Chrome 或 Edge 瀏覽器：這個瀏覽器不支援連接 Arduino', {kind: 'error'});
+            this._unsupported('連接 Arduino');
             return;
         }
         this.busy = true;
+        this._update({activity: 'selecting'});
         try {
-            this.status = '連線中…（請在跳出的視窗選擇 Arduino 連接埠）';
             const link = new SerialLink();
             await link.request(); // 必須最先做：需要使用者手勢
+            await this._close();
+            this.port = link.port;
+            this.status = '未連線（已選擇連接埠）';
+        } catch (e) {
+            // NotFoundError：使用者關掉選擇視窗，什麼都不改
+            if (!(e && e.name === 'NotFoundError')) this._reportError(e, '選擇連接埠');
+        } finally {
+            this.busy = false;
+            this._update({activity: null});
+        }
+    }
+
+    _unsupported (action) {
+        ui.show(`請改用 Chrome 或 Edge 瀏覽器：這個瀏覽器不支援${action}`, {kind: 'error'});
+        this._update({status: '錯誤：這個瀏覽器不支援序列埠，請改用 Chrome 或 Edge'});
+    }
+
+    async connect () {
+        if (this.connected || this.busy) return;
+        if (!SerialLink.supported()) {
+            this._unsupported('連接 Arduino');
+            return;
+        }
+        this.busy = true;
+        this._update({
+            activity: 'connecting',
+            status: this.port ? '連線中…' : '連線中…（請在跳出的視窗選擇 Arduino 連接埠）'
+        });
+        try {
+            const link = await this._acquireLink();
             await this._openFirmata(link);
             if (campFirmwareOutdated(this.firmware)) {
-                ui.show('已連接 Arduino，但板子上的營隊韌體是舊版。\n請點「燒錄 Firmata 韌體」更新一次（約 30 秒）', {kind: 'error'});
+                ui.show('已連接 Arduino，但板子上的營隊韌體是舊版。\n請點綠旗右邊的 Arduino 按鈕，選「燒錄韌體」更新一次（約 30 秒）', {kind: 'error'});
             } else {
                 ui.show(`已連接 Arduino（${this.firmware || `Firmata ${this.version}`}）`, {kind: 'ok', autoHideMs: 2500});
             }
@@ -308,12 +388,13 @@ class Scratch3CampArduinoBlocks {
             this._reportError(e, '連接');
         } finally {
             this.busy = false;
+            this._update({activity: null});
         }
     }
 
     async disconnect () {
         await this._close();
-        this.status = '未連線';
+        this._update({status: '未連線'});
     }
 
     isConnected () {
@@ -338,7 +419,7 @@ class Scratch3CampArduinoBlocks {
         link.onLost = () => this._lost();
         await link.open(FIRMATA_BAUD);
         this.link = link;
-        this.status = '連線中…（等待 Arduino 重置，最多 8 秒）';
+        this._update({status: '連線中…（等待 Arduino 重置，最多 8 秒）'});
         // Uno 在連接埠開啟時會自動重置，約需 2 秒才會回報 Firmata 版本。
         const deadline = Date.now() + 8000;
         let lastAsk = 0;
@@ -351,7 +432,7 @@ class Scratch3CampArduinoBlocks {
         }
         if (!this.version) {
             await this._close();
-            this.status = '錯誤：連上連接埠，但板子沒有回應 Firmata。可能還沒燒錄 Firmata 韌體';
+            this.status = '錯誤：連上連接埠，但板子沒有回應 Firmata。可能還沒燒錄韌體：請點綠旗右邊的 Arduino 按鈕，選「燒錄韌體」';
             throw new Error('NO_FIRMATA');
         }
         await this._send(encode.queryFirmware());
@@ -390,8 +471,9 @@ class Scratch3CampArduinoBlocks {
         if (!this.connected && !this.link) return;
         this.connected = false;
         this.link = null;
-        this.status = '連線中斷（USB 被拔除或板子重置）';
-        ui.show('Arduino 連線中斷了。請檢查 USB 線，再點「連接 Arduino」', {kind: 'error'});
+        this.port = null;
+        this._update({status: '連線中斷（USB 被拔除或板子重置）'});
+        ui.show('Arduino 連線中斷了。請檢查 USB 線，再點綠旗右邊的 Arduino 按鈕，選「連線」', {kind: 'error'});
         if (this.runtime && this.runtime.stopAll) this.runtime.stopAll();
     }
 
@@ -401,6 +483,8 @@ class Scratch3CampArduinoBlocks {
             this.status = '未連線（沒有選擇連接埠）';
             return;
         }
+        // 沒有回應 Firmata 時保留選好的連接埠，接著燒錄不必重選；其他錯誤可能是選錯了，下次重新選
+        if (!(e && e.message === 'NO_FIRMATA')) this.port = null;
         if (name === 'InvalidStateError' || name === 'NetworkError') {
             this.status = `錯誤：連接埠無法開啟，可能被其他程式佔用（例如 Arduino IDE 的序列埠監控視窗）`;
         } else if (!(e && e.message === 'NO_FIRMATA')) {
@@ -426,16 +510,19 @@ class Scratch3CampArduinoBlocks {
     async flashFirmware () {
         if (this.busy) return;
         if (!SerialLink.supported()) {
-            ui.show('請改用 Chrome 或 Edge 瀏覽器：這個瀏覽器不支援燒錄', {kind: 'error'});
+            this._unsupported('燒錄');
             return;
         }
         this.busy = true;
+        this._update({
+            activity: 'flashing',
+            progress: null,
+            status: this.port ? '燒錄中…' : '燒錄中…（請在跳出的視窗選擇 Arduino 連接埠）'
+        });
         let link = null;
         try {
             if (this.connected) await this._close();
-            this.status = '燒錄中…（請在跳出的視窗選擇 Arduino 連接埠）';
-            link = new SerialLink();
-            await link.request(); // 必須最先做：需要使用者手勢
+            link = await this._acquireLink();
 
             ui.show('正在讀取韌體檔…');
             const image = await this._loadFirmware();
@@ -458,8 +545,11 @@ class Scratch3CampArduinoBlocks {
             ui.show('正在與板子同步…');
             await stk500.sync(link);
             await stk500.writeAndVerify(link, image, {
-                onProgress: (done, total, phase) =>
-                    ui.show(`${phase === 'write' ? '燒錄中' : '驗證中'}… ${Math.round(done / total * 100)}%\n請不要拔掉 USB 線`)
+                onProgress: (done, total, phase) => {
+                    const progress = Math.round(done / total * 100);
+                    ui.show(`${phase === 'write' ? '燒錄中' : '驗證中'}… ${progress}%\n請不要拔掉 USB 線`);
+                    if (progress !== this.progress) this._update({progress});
+                }
             });
             await link.close();
 
@@ -474,6 +564,7 @@ class Scratch3CampArduinoBlocks {
             this._flashError(e);
         } finally {
             this.busy = false;
+            this._update({activity: null, progress: null});
         }
     }
 
@@ -503,12 +594,14 @@ class Scratch3CampArduinoBlocks {
             this.status = '未連線（沒有選擇連接埠）';
             return;
         }
+        // 可能是選錯連接埠：下次重新選
+        this.port = null;
         let message;
         if (e instanceof stk500.FlashError) message = e.message;
         else if (name === 'InvalidStateError' || name === 'NetworkError') {
             message = '連接埠無法開啟，可能被其他程式佔用（例如 Arduino IDE 的序列埠監控視窗）。關掉它再試一次';
         } else if (e && e.message === 'NO_FIRMATA') {
-            message = '燒錄看起來完成了，但板子沒有回應 Firmata。請拔掉 USB 線再接上，然後點「連接 Arduino」';
+            message = '燒錄看起來完成了，但板子沒有回應 Firmata。請拔掉 USB 線再接上，然後點綠旗右邊的 Arduino 按鈕，選「連線」';
         } else message = `燒錄失敗：${(e && e.message) || e}`;
         this.status = `錯誤：${message}`;
         ui.show(`${message}\n（燒錄失敗不會弄壞板子，可以再試一次）`, {kind: 'error'});

@@ -5,8 +5,9 @@
  * （提供 stk500.js 要的 write／read／clear）。只在瀏覽器執行；Safari 沒有 WebSerial。
  */
 class SerialLink {
-    constructor () {
-        this.port = null;
+    /** @param {SerialPort} [port] - 已經選過的連接埠；沒給的話要先呼叫 request() */
+    constructor (port = null) {
+        this.port = port;
         this.writer = null;
         this.reader = null;
         this._buffer = [];
@@ -21,6 +22,11 @@ class SerialLink {
 
     static supported () {
         return typeof navigator !== 'undefined' && 'serial' in navigator;
+    }
+
+    /** 任何授權過的連接埠被拔掉時呼叫 callback(port)，不論有沒有開啟連線。 */
+    static onUnplugged (callback) {
+        if (SerialLink.supported()) navigator.serial.addEventListener('disconnect', event => callback(event.target));
     }
 
     /** 跳出連接埠選擇視窗。**必須在使用者手勢（點擊）之後呼叫**，否則瀏覽器會拒絕。 */

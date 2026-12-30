@@ -5,6 +5,7 @@ import VM from '@scratch/scratch-vm';
 import {connect} from 'react-redux';
 
 import ControlsComponent from '../components/controls/controls.jsx';
+import ArduinoControls from './arduino-controls.jsx';
 
 class Controls extends React.Component {
     constructor (props) {
@@ -36,6 +37,7 @@ class Controls extends React.Component {
             projectRunning,
             turbo,
             isFullScreen,
+            isSmallStage,
             ...props
         } = this.props;
         return (
@@ -46,13 +48,20 @@ class Controls extends React.Component {
                 onGreenFlagClick={this.handleGreenFlagClick}
                 onStopAllClick={this.handleStopAllClick}
                 isFullScreen={isFullScreen}
-            />
+            >
+                <ArduinoControls
+                    isCompact={turbo}
+                    isSmallStage={isSmallStage}
+                    vm={vm}
+                />
+            </ControlsComponent>
         );
     }
 }
 
 Controls.propTypes = {
     isFullScreen: PropTypes.bool,
+    isSmallStage: PropTypes.bool,
     isStarted: PropTypes.bool.isRequired,
     projectRunning: PropTypes.bool.isRequired,
     turbo: PropTypes.bool.isRequired,

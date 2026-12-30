@@ -292,7 +292,7 @@ test('積木：通訊失敗時回報中斷而不是丟錯', async t => {
 
 test('擴展資訊：積木 id 不重複（音調積木在營隊韌體加入後才有，見 extension_camparduino_parts.js）', t => {
     const info = new Scratch3CampArduinoBlocks({on () {}}).getInfo();
-    const ops = info.blocks.filter(b => b !== '---').map(b => b.opcode);
+    const ops = info.blocks.filter(b => b.opcode).map(b => b.opcode);
     t.equal(new Set(ops).size, ops.length, '沒有重複的 opcode');
     t.ok(ops.includes('flashFirmware') && ops.includes('pwmWrite') && ops.includes('servoSweep'));
     t.end();

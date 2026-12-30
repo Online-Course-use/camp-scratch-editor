@@ -9,7 +9,7 @@
 
 | 位置 | 內容 |
 |---|---|
-| `packages/scratch-gui`、`scratch-vm`…… | 官方 scratch-editor 的 monorepo，**只做三類修改**：① 營隊擴展的程式碼與註冊 ② 「添加擴展」清單的卡片 ③ 繁中文案 |
+| `packages/scratch-gui`、`scratch-vm`…… | 官方 scratch-editor 的 monorepo，**只做四類修改**：① 營隊擴展的程式碼與註冊 ② 「添加擴展」清單的卡片 ③ 繁中文案 ④ 營隊擴展需要的介面：積木分組收合（`scratch-gui/src/lib/block-groups.js`）、綠旗右邊的 Arduino 按鈕（`scratch-gui/src/containers/arduino-controls.jsx`） |
 | `packages/scratch-vm/src/extensions/scratch3_*` | 營隊擴展（Arduino、臉部網格…） |
 | `packages/camp-host/` | **本套件**：iframe 外殼。`bridge.ts` 來源檢查與請求對應、`token.ts` ES256 公鑰驗章、`editor/` 掛上 scratch-gui |
 
@@ -78,4 +78,4 @@ npx vercel deploy dist --prod      # 第一次傳全部（約 190 MB），之後
 
 ## Arduino 韌體
 
-`public/firmware/` 放預先編譯好的 **StandardFirmata**（Firmata 2.5.9，`arduino:avr:uno`，57600 baud），供網頁內燒錄用（見 `NOTICE.md` 的授權與雜湊）。擴展只從本網域載入它，並先核對 SHA-256。
+`public/firmware/` 放預先編譯好的 **StandardFirmata**（Firmata 2.5.9，`arduino:avr:uno`，57600 baud），供網頁內燒錄用（見 `NOTICE.md` 的授權與雜湊）。擴展只從本網域載入它，並先核對 SHA-256。雜湊是以 CRLF 換行的檔案計算的，根目錄的 `.gitattributes` 固定了這個檔案的換行，在哪個系統取出都一樣。

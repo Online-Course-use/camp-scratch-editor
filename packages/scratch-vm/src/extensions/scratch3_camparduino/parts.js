@@ -88,36 +88,29 @@ const lcdText = text => Array.from(String(text))
  * @returns {Array<object|string>} 積木
  */
 function partBlocks (h) {
-    const {pin, num, text} = h;
+    const {pin, num, text, group} = h;
     const menuArg = (menu, def) => ({type: ArgumentType.STRING, menu, defaultValue: String(def)});
     return [
-        '---',
-        // ---- 按鈕 ----
+        group('sensor', '按鈕與感測器'),
         {opcode: 'buttonSetup', blockType: BlockType.COMMAND, text: '按鈕 [BUTTON] 接在腳位 [PIN]', arguments: {BUTTON: menuArg('buttons', 1), PIN: pin('allPins', 2)}},
         {opcode: 'buttonPressed', blockType: BlockType.BOOLEAN, text: '按鈕 [BUTTON] 被按下？', arguments: {BUTTON: menuArg('buttons', 1)}},
-        '---',
-        // ---- 蜂鳴器音調 ----
-        {opcode: 'toneFor', blockType: BlockType.COMMAND, text: '蜂鳴器（腳位 [PIN]）播放 [NOTE] [MS] 毫秒', arguments: {PIN: pin('digitalPins', 8), NOTE: menuArg('notes', 262), MS: num(500)}},
-        {opcode: 'toneOn', blockType: BlockType.COMMAND, text: '蜂鳴器（腳位 [PIN]）一直播放 [NOTE]', arguments: {PIN: pin('digitalPins', 8), NOTE: menuArg('notes', 262)}},
-        {opcode: 'toneOff', blockType: BlockType.COMMAND, text: '蜂鳴器（腳位 [PIN]）停止播放', arguments: {PIN: pin('digitalPins', 8)}},
-        '---',
-        // ---- 感測器 ----
         {opcode: 'sonarDistance', blockType: BlockType.REPORTER, text: '超音波距離（公分）Trig 腳位 [TRIG] Echo 腳位 [ECHO]', arguments: {TRIG: pin('allPins', 14), ECHO: pin('allPins', 15)}},
         {opcode: 'dhtRead', blockType: BlockType.REPORTER, text: '溫溼度感測器 DHT11（腳位 [PIN]）的 [WHAT]', arguments: {PIN: pin('allPins', 4), WHAT: menuArg('dhtValues', 'tempC')}},
         {opcode: 'pulseWidth', blockType: BlockType.REPORTER, text: '腳位 [PIN] 的 [LEVEL] 脈衝寬度（微秒），最多等 [TIMEOUT] 微秒', arguments: {PIN: pin('allPins', 7), LEVEL: menuArg('levels', 1), TIMEOUT: num(20000)}},
-        '---',
-        // ---- LED 矩陣（MAX7219） ----
+        group('buzzer', '蜂鳴器'),
+        {opcode: 'toneFor', blockType: BlockType.COMMAND, text: '蜂鳴器（腳位 [PIN]）播放 [NOTE] [MS] 毫秒', arguments: {PIN: pin('digitalPins', 8), NOTE: menuArg('notes', 262), MS: num(500)}},
+        {opcode: 'toneOn', blockType: BlockType.COMMAND, text: '蜂鳴器（腳位 [PIN]）一直播放 [NOTE]', arguments: {PIN: pin('digitalPins', 8), NOTE: menuArg('notes', 262)}},
+        {opcode: 'toneOff', blockType: BlockType.COMMAND, text: '蜂鳴器（腳位 [PIN]）停止播放', arguments: {PIN: pin('digitalPins', 8)}},
+        group('matrix', 'LED 矩陣（MAX7219）'),
         {opcode: 'matrixSetup', blockType: BlockType.COMMAND, text: 'LED 矩陣接在腳位 DIN [DIN] CS [CS] CLK [CLK]', arguments: {DIN: pin('allPins', 12), CS: pin('allPins', 10), CLK: pin('allPins', 11)}},
         {opcode: 'matrixPattern', blockType: BlockType.COMMAND, text: 'LED 矩陣顯示圖案 [PATTERN]', arguments: {PATTERN: {type: ArgumentType.CAMP_MATRIX8, defaultValue: SMILEY}}},
         {opcode: 'matrixRow', blockType: BlockType.COMMAND, text: 'LED 矩陣第 [ROW] 橫排設為 [VALUE]（0–255）', arguments: {ROW: menuArg('eight', 1), VALUE: num(255)}},
         {opcode: 'matrixColumn', blockType: BlockType.COMMAND, text: 'LED 矩陣第 [COL] 直排設為 [VALUE]（0–255）', arguments: {COL: menuArg('eight', 1), VALUE: num(255)}},
         {opcode: 'matrixDot', blockType: BlockType.COMMAND, text: 'LED 矩陣第 [ROW] 橫排第 [COL] 個點 [STATE]', arguments: {ROW: menuArg('eight', 1), COL: menuArg('eight', 1), STATE: menuArg('onOff', 'on')}},
-        '---',
-        // ---- 1602 LCD ----
+        group('lcd', 'LCD 顯示器（1602）'),
         {opcode: 'lcdSetup', blockType: BlockType.COMMAND, text: '1602 LCD 的 I2C 位址設為 [ADDRESS]', arguments: {ADDRESS: text('0x27')}},
         {opcode: 'lcdPrint', blockType: BlockType.COMMAND, text: '1602 LCD 的 [LINE] 顯示 [TEXT]', arguments: {LINE: menuArg('lcdLines', 1), TEXT: text('Hello!')}},
-        '---',
-        // ---- WS2812 燈條 ----
+        group('pixels', '燈條（WS2812）'),
         {opcode: 'pixelSetup', blockType: BlockType.COMMAND, text: '燈條（WS2812）接在腳位 [PIN]，共 [COUNT] 顆', arguments: {PIN: pin('allPins', 6), COUNT: num(16)}},
         {opcode: 'pixelClear', blockType: BlockType.COMMAND, text: '燈條全部熄滅'},
         {opcode: 'pixelColor', blockType: BlockType.COMMAND, text: '燈條第 [N] 顆設為 [COLOR]，亮度 [LEVEL]', arguments: {N: num(1), COLOR: menuArg('pixelColors', 'red'), LEVEL: num(255)}},
@@ -125,8 +118,7 @@ function partBlocks (h) {
         {opcode: 'pixelAll', blockType: BlockType.COMMAND, text: '燈條全部設為 紅 [R] 綠 [G] 藍 [B]', arguments: {R: num(0), G: num(0), B: num(255)}},
         {opcode: 'pixelBrightness', blockType: BlockType.COMMAND, text: '燈條亮度設為 [LEVEL]（0–255）', arguments: {LEVEL: num(128)}},
         {opcode: 'pixelRainbow', blockType: BlockType.COMMAND, text: '燈條彩虹效果，起始色相 [HUE] 方向 [DIRECTION]', arguments: {HUE: num(0), DIRECTION: menuArg('rainbowDirections', 'forward')}},
-        '---',
-        // ---- 藍牙模組 ----
+        group('bluetooth', '藍牙模組'),
         {opcode: 'btSetup', blockType: BlockType.COMMAND, text: '藍牙模組接在腳位 RX [RX] TX [TX]，鮑率 [BAUD]', arguments: {RX: pin('allPins', 10), TX: pin('allPins', 11), BAUD: menuArg('bauds', 9600)}},
         {opcode: 'btAvailable', blockType: BlockType.REPORTER, text: '藍牙收到的位元組數'},
         {opcode: 'btRead', blockType: BlockType.REPORTER, text: '從藍牙讀取文字'},
@@ -134,7 +126,7 @@ function partBlocks (h) {
     ];
 }
 
-/** 放在「感測輔助」後面的計算積木。 */
+/** 放在「等待與計算」組的計算積木。 */
 function mathBlocks (h) {
     const {num, text} = h;
     return [
@@ -204,7 +196,7 @@ const PartMethods = {
         if (/CampFirmata/i.test(this.firmware)) return true;
         if (!this.campWarned) {
             this.campWarned = true;
-            ui.show('這個積木需要新版的韌體。\n請點「燒錄 Firmata 韌體」重新燒錄一次（約 30 秒），再試一次', {kind: 'error'});
+            ui.show('這個積木需要新版的韌體。\n請點綠旗右邊的 Arduino 按鈕，選「燒錄韌體」重新燒錄一次（約 30 秒），再試一次', {kind: 'error'});
         }
         return false;
     },
