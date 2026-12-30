@@ -12,16 +12,20 @@ describe('ArduinoControls container', () => {
     let extension;
     let runtime;
 
+    let state;
+
     const update = changes => act(() => {
-        runtime.emit('CAMP_ARDUINO_UPDATE', {...idle, ...changes});
+        state = {...idle, ...changes};
+        runtime.emit('CAMP_ARDUINO_UPDATE', state);
     });
     const trigger = () => screen.getByRole('button', {expanded: false});
     const openMenu = () => fireEvent.click(trigger());
 
     beforeEach(() => {
         jest.spyOn(console, 'error').mockImplementation(() => {}); // the VM stub fails the instanceOf prop type
+        state = idle;
         extension = {
-            getConnectionState: () => idle,
+            getConnectionState: () => state,
             selectPort: jest.fn(),
             flashFirmware: jest.fn(),
             connect: jest.fn(),
@@ -39,8 +43,26 @@ describe('ArduinoControls container', () => {
         runtime.peripheralExtensions = {};
         const {container} = renderWithIntl(<ArduinoControls vm={{runtime}} />);
         expect(container).toBeEmptyDOMElement();
+        runtime.peripheralExtensions = {camparduino: extension};
         update({});
         expect(trigger()).toHaveTextContent('Arduino 未連線');
+    });
+
+    test('goes away with the extension, even while the board is still disconnecting, and comes back with it', () => {
+        const {container} = renderWithIntl(<ArduinoControls vm={{runtime}} />);
+        update({phase: 'connected', portSelected: true});
+        delete runtime.peripheralExtensions.camparduino;
+        act(() => {
+            runtime.emit('EXTENSION_REMOVED', 'camparduino');
+        });
+        expect(container).toBeEmptyDOMElement();
+        update({phase: 'disconnecting', portSelected: true});
+        expect(container).toBeEmptyDOMElement();
+        runtime.peripheralExtensions.camparduino = extension;
+        act(() => {
+            runtime.emit('EXTENSION_ADDED', {id: 'camparduino'});
+        });
+        expect(trigger()).toBeInTheDocument();
     });
 
     test.each([
@@ -69,9 +91,9 @@ describe('ArduinoControls container', () => {
     test.each([
         [{phase: 'flashing', progress: 45}, '燒錄中… 45%'],
         [{phase: 'disconnecting'}, 'Arduino 中斷連線中…']
-    ])('shows what is in progress and disables every action meanwhile: %j', (state, label) => {
+    ])('shows what is in progress and disables every action meanwhile: %j', (changes, label) => {
         renderWithIntl(<ArduinoControls vm={{runtime}} />);
-        update({portSelected: true, ...state});
+        update({portSelected: true, ...changes});
         expect(trigger()).toHaveTextContent(label);
         openMenu();
         for (const name of ['更換連接埠', '燒錄韌體', '連線', '中斷連線']) {

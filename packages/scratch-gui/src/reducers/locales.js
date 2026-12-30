@@ -1,8 +1,12 @@
 import {isRtl} from 'scratch-l10n';
-import editorMessages from 'scratch-l10n/locales/editor-msgs';
+import upstreamMessages from 'scratch-l10n/locales/editor-msgs';
+import campMessages from '../lib/camp-messages.js';
 
 const UPDATE_LOCALES = 'scratch-gui/locales/UPDATE_LOCALES';
 const SELECT_LOCALE = 'scratch-gui/locales/SELECT_LOCALE';
+
+const editorMessages = Object.fromEntries(Object.entries(upstreamMessages)
+    .map(([locale, messages]) => [locale, {...messages, ...campMessages[locale]}]));
 
 const initialState = {
     isRtl: false,

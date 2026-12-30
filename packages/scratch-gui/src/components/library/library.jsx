@@ -295,7 +295,7 @@ class LibraryComponent extends React.Component {
     renderElement (data) {
         const key = this.constructKey(data);
         const icons = getItemIcons(data, this.props.storage);
-        return (<LibraryItem
+        const item = (<LibraryItem
             bluetoothRequired={data.bluetoothRequired}
             collaborator={data.collaborator}
             description={data.description}
@@ -316,6 +316,16 @@ class LibraryComponent extends React.Component {
             onSelect={this.handleSelect}
             isMemberOnly={data.isMemberOnly}
         />);
+        if (!this.props.renderItemAction) return item;
+        return (
+            <div
+                className={styles.itemWithAction}
+                key={key}
+            >
+                {item}
+                {this.props.renderItemAction(data)}
+            </div>
+        );
     }
     renderData (data) {
         if (this.state.selectedTag !== ALL_TAG.tag || !this.props.withCategories) {
@@ -440,6 +450,8 @@ LibraryComponent.propTypes = {
     onItemMouseLeave: PropTypes.func,
     onItemSelected: PropTypes.func,
     onRequestClose: PropTypes.func,
+    /** Renders a control on top of an item, for something other than selecting it. */
+    renderItemAction: PropTypes.func,
     setStopHandler: PropTypes.func,
     showPlayButton: PropTypes.bool,
     storage: GUIStoragePropType,

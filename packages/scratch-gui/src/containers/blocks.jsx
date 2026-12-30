@@ -78,6 +78,7 @@ class Blocks extends React.Component {
             'onBlockGlowOff',
             'handleMonitorsUpdate',
             'handleExtensionAdded',
+            'handleExtensionRemoved',
             'handleBlocksInfoUpdate',
             'handleToggleBlockGroup',
             'onTargetsUpdate',
@@ -286,10 +287,11 @@ class Blocks extends React.Component {
         this.toolboxUpdateTimeout = false;
 
         const scale = this.workspace.getFlyout().getWorkspace().scale;
-        const selectedCategoryName = this.workspace
+        const selectedCategory = this.workspace
             .getToolbox()
-            .getSelectedItem()
-            .getName();
+            .getSelectedItem();
+        const selectedCategoryId = selectedCategory.getId();
+        const selectedCategoryName = selectedCategory.getName();
         const selectedCategoryScrollPosition =
             this.workspace
                 .getFlyout()
@@ -314,6 +316,10 @@ class Blocks extends React.Component {
             }
         });
         this.workspace.getToolbox().forceRerender();
+        if (!this.workspace.getToolbox().getToolboxItemById(selectedCategoryId)) {
+            // The selected category is gone: its extension was removed.
+            this.workspace.getToolbox().selectItemByPosition(0);
+        }
         this._renderedToolboxXML = this.props.toolboxXML;
 
         const queue = this.toolboxUpdateQueue;
@@ -346,6 +352,7 @@ class Blocks extends React.Component {
         this.props.vm.addListener('targetsUpdate', this.onTargetsUpdate);
         this.props.vm.addListener('MONITORS_UPDATE', this.handleMonitorsUpdate);
         this.props.vm.addListener('EXTENSION_ADDED', this.handleExtensionAdded);
+        this.props.vm.addListener('EXTENSION_REMOVED', this.handleExtensionRemoved);
         this.props.vm.addListener('BLOCKSINFO_UPDATE', this.handleBlocksInfoUpdate);
         this.props.vm.addListener('PERIPHERAL_CONNECTED', this.handleStatusButtonUpdate);
         this.props.vm.addListener('PERIPHERAL_DISCONNECTED', this.handleStatusButtonUpdate);
@@ -360,6 +367,7 @@ class Blocks extends React.Component {
         this.props.vm.removeListener('targetsUpdate', this.onTargetsUpdate);
         this.props.vm.removeListener('MONITORS_UPDATE', this.handleMonitorsUpdate);
         this.props.vm.removeListener('EXTENSION_ADDED', this.handleExtensionAdded);
+        this.props.vm.removeListener('EXTENSION_REMOVED', this.handleExtensionRemoved);
         this.props.vm.removeListener('BLOCKSINFO_UPDATE', this.handleBlocksInfoUpdate);
         this.props.vm.removeListener('PERIPHERAL_CONNECTED', this.handleStatusButtonUpdate);
         this.props.vm.removeListener('PERIPHERAL_DISCONNECTED', this.handleStatusButtonUpdate);
@@ -595,6 +603,12 @@ class Blocks extends React.Component {
             this.ScratchBlocks.getMainWorkspace().getTheme()
         );
         // Update the toolbox with new blocks if possible
+        const toolboxXML = this.getToolboxXML();
+        if (toolboxXML) {
+            this.props.updateToolboxState(toolboxXML);
+        }
+    }
+    handleExtensionRemoved () {
         const toolboxXML = this.getToolboxXML();
         if (toolboxXML) {
             this.props.updateToolboxState(toolboxXML);

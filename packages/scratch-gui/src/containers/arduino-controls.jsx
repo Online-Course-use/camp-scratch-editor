@@ -5,10 +5,10 @@ import VM from '@scratch/scratch-vm';
 import ArduinoControlsComponent from '../components/arduino-controls/arduino-controls.jsx';
 
 const EXTENSION_ID = 'camparduino';
-const UPDATE_EVENT = 'CAMP_ARDUINO_UPDATE';
+const UPDATE_EVENTS = ['CAMP_ARDUINO_UPDATE', 'EXTENSION_ADDED', 'EXTENSION_REMOVED'];
 
 /**
- * Connect and flash an Arduino from the stage header. Renders nothing until the Arduino extension is loaded.
+ * Connect and flash an Arduino from the stage header. Renders nothing while the Arduino extension is not loaded.
  * @param {object} props - component props.
  * @param {boolean} props.isCompact - show only the icon, for when space is tight.
  * @param {boolean} props.isSmallStage - the stage is small: as isCompact, and other controls must make room too.
@@ -21,10 +21,12 @@ const ArduinoControls = ({isCompact, isSmallStage, vm}) => {
     const [state, setState] = useState(() => getExtension()?.getConnectionState());
 
     useEffect(() => {
-        runtime.on(UPDATE_EVENT, setState);
+        // Ask the runtime instead of using the event's data: a removed extension still reports that it disconnected.
+        const update = () => setState(getExtension()?.getConnectionState());
+        UPDATE_EVENTS.forEach(event => runtime.on(event, update));
         // The extension may have been loaded, or its state may have changed, since the first render.
-        setState(getExtension()?.getConnectionState());
-        return () => runtime.off(UPDATE_EVENT, setState);
+        update();
+        return () => UPDATE_EVENTS.forEach(event => runtime.off(event, update));
     }, [runtime, getExtension]);
 
     const handleSelectPort = useCallback(() => getExtension().selectPort(), [getExtension]);
