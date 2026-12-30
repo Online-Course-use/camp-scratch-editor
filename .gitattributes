@@ -78,3 +78,7 @@ TRADEMARK text eol=lf
 # Use CRLF for Windows-specific file types
 *.bat text eol=crlf
 *.cmd text eol=crlf
+
+# The Arduino extension verifies the firmware against a SHA-256 of these exact bytes (CRLF) before flashing,
+# so every checkout must produce the same line endings.
+packages/camp-host/public/firmware/*.hex text eol=crlf
